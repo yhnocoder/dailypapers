@@ -23,12 +23,12 @@
 
 | 主题 | `<topic>` | 出刊日 | 任务 | 每期上限 | ⭐ | 分支前缀 |
 |---|---|---|---|---|---|---|
-| AI Infra | `ai-infra` | 周日–周四 | 每日主题 | 15 | 2–4 | `daily/infra` |
-| LLM | `llm` | 周日–周四 | 每日主题 | 15 | 2–4 | `daily/llm` |
-| Search & Rec | `search-rec` | 周三、周日 | 其他主题 | 20 | 3–5 | `daily/search` |
-| VLM | `vlm` | 周三、周日 | 其他主题 | 20 | 3–5 | `daily/vlm` |
-| Diffusion | `diffusion` | 周三、周日 | 其他主题 | 20 | 3–5 | `daily/diffusion` |
-| Embodied AI | `embodied` | 周日 | 其他主题 | 20 | 3–5 | `daily/embodied` |
+| AI Infra | `ai-infra` | 周日–周四 | 每日主题 | 15 | 0–4 | `daily/infra` |
+| LLM | `llm` | 周日–周四 | 每日主题 | 15 | 0–4 | `daily/llm` |
+| Search & Rec | `search-rec` | 周三、周日 | 其他主题 | 20 | 0–5 | `daily/search` |
+| VLM | `vlm` | 周三、周日 | 其他主题 | 20 | 0–5 | `daily/vlm` |
+| Diffusion | `diffusion` | 周三、周日 | 其他主题 | 20 | 0–5 | `daily/diffusion` |
+| Embodied AI | `embodied` | 周日 | 其他主题 | 20 | 0–5 | `daily/embodied` |
 
 一个主题归哪个出刊任务只看它的 `cadence.run_days`：有 5 个出刊日的归「每日主题」，其余归「其他主题」。加主题或改出刊日只改 `topics/<topic>.json`，不用动定时任务。
 
@@ -58,7 +58,7 @@ arXiv 不公布的日子（感恩节等）列在 `topics/_ingest.json` 的 `no_a
    - 某一期失败了（选不出、组装报错、检查不过且修不好）：放弃这一期，在汇报里写明原因，继续做后面的。没出的期下次运行会再列出来。
 2. **选出本期的论文**：`python3 pipeline/select.py topics/<topic>.json WORK <batch> …`，产出 `WORK/selection.json`（前 `issue_cap` 篇 `shown`，其余相关的 `others` 折叠显示）和 `WORK/abstract_in.json`。
 3. **中文摘要**：用 Workflow 跑 Sonnet subagent（每 10 篇一个），按 `prompts/abstract.md` 翻译 `abstract_in.json` 里的论文，合并成 `WORK/abstracts.json`（`[{id, abstract_zh}]`）。
-4. **选 ⭐**：主会话在 `shown` 里做最终决定，数量见主题配置的 `stars`，宁缺毋滥；`select.py` 打印的 `star hints` 是 Sonnet 的提名，只作参考。标准见 `prompts/scope/<topic>.md` 的「⭐」一节（AI Infra：量化、剪枝类论文必须有真实硬件上的加速数据才能 ⭐）。
+4. **选 ⭐**：主会话在 `shown` 里做最终决定。主题配置的 `stars` 是 `[下限, 上限]`，下限是 0：**宁缺毋滥优先于数量**，只给确实达到 `prompts/scope/<topic>.md`「⭐」一节标准的论文，不为凑数选；一期可以没有 ⭐。没有论文达到 `star_candidate` 的分数线（`star hints` 为空）时通常最多 1 篇，选了要在 PR 描述里说明它凭什么够格。`select.py` 打印的 `star hints` 是 Sonnet 的提名，只作参考。标准见 `prompts/scope/<topic>.md` 的「⭐」一节（AI Infra：量化、剪枝类论文必须有真实硬件上的加速数据才能 ⭐）。
 5. **精读**：再用一个 Workflow，每篇 ⭐ 一个 agent（不指定模型）。先为每篇写 `WORK/star/<id>.in.json`（论文池里的元数据 + `abstracts.json` 里的中文摘要 + 本主题的 `direction` + `headline`：本期 ⭐ 里主题分数最高的那篇为 `true`，它是头条，篇幅更长）。agent 把 PDF 下载到 `WORK/star/pdf_<id>/`，用 `pdftotext -layout` 提取全文并读完，按 `prompts/writing.md` 写 `WORK/star/<id>.out.json`：`{id, title_zh, analysis[], abstract_zh, affiliation, code, star_reasons[], glossary_new[], figures[]}`。配图从论文的 arXiv HTML 版里挑（见 `prompts/writing.md`「配图」）。主会话逐篇审改：没读过论文的人能不能顺着读懂、数字有没有对上原文的实验组、agent 自己的推测有没有用「我怀疑」标明。审改后决定不给 ⭐ 的论文，要删掉它的 `out.json`（⭐ 以 `star/<id>.out.json` 是否存在为准）。
 5b. **全文翻译（tongtu）**：选完 ⭐ 后，在后台对每篇运行 `tongtu run <id> --mode fast`（模式见主题配置 `translations.tongtu_mode`），每篇间隔 20 秒启动，避免 arXiv 限流，和第 5 步并行。`tongtu` 不存在时先执行 `uv tool install git+https://github.com/yhnocoder/tongtu` 和 `tongtu doctor`。全部跑完后执行 `python3 pipeline/upload_translations.py topics/<topic>.json WORK <id> …`，生成 `WORK/translations.json`。它同时打印每篇译文花掉的 token 和费用（也存进 `WORK/tongtu_usage.json`，失败的论文也算）：**把这张表原样写进 PR 描述和汇报**，每篇一行（输入 / 输出 / 缓存读 / 缓存写 token、美元、耗时），再加合计。某篇失败先原地重跑一次（会从失败的阶段继续）；仍然失败就放弃这篇的译文，不阻塞日报，在 PR 描述和汇报里写明失败的阶段和原因。
    **只要某篇翻译失败过（包括重跑后成功的），都要把它的 tongtu 工作目录打包发给用户调试**：工作目录用 `tongtu status <id> --json` 的 `workdir` 字段取得（形如 `/root/.tongtu/papers/2611.34366v1/`，里面有 `logs/`、`build/manifests/`、`last_run.json` 等），打成 `tongtu_<idv>_<key>.zip` 放在 scratchpad，用发文件的工具（SendUserFile）在会话里发出来，并在汇报里注明。译文只存在 R2，不进仓库，见 `worker/README.md`。

@@ -30,5 +30,5 @@ Use the whole range and two decimals (0.62, not 0.6): the score orders the issue
 
 `star_candidate`: true only if score ≥0.75 AND it's worth a full read; give `star_why` (≤40 Chinese chars, concrete).
 
-## ⭐ (main session's final pick, 2–4 per day)
+## ⭐ (main session's final pick, at most 5 per issue; zero is fine)
 At least two of: core search/rec problem; industrial or real-scale validation; complete, reproducible or open-source method; a finding that changes common beliefs.
