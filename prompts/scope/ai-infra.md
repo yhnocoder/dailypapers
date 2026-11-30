@@ -33,6 +33,6 @@ Use the whole range and two decimals (0.62, not 0.6): the score orders the issue
 
 `star_candidate`: true only if score ≥0.75 AND it's worth a full read; give `star_why` (≤40 Chinese chars, concrete).
 
-## ⭐ (main session's final pick, 2–4 per day)
+## ⭐ (main session's final pick, at most 4 per issue; zero is fine)
 At least two of: core AI-infra problem; real-hardware measurement at meaningful scale with fair, mainstream baselines; production deployment or open-source system; a finding that changes common beliefs.
 **Hard rule:** quantization / pruning / sparsity / low-precision papers can be ⭐ only if they report real speedups (latency, throughput or memory) measured on real hardware; accuracy-only or FLOPs-only results are listed but never starred.
