@@ -627,7 +627,10 @@ const SVCSS='[style*="--ltx-fill-color:"]{fill:var(--ltx-fill-color)}[style*="--
 const svgKey=f=>f.src+'#'+f.svg_id;
 function svgURL(f){const k=svgKey(f);if(!SV.has(k)){const page=f.src.split('#')[0];if(!PG.has(page))PG.set(page,fetch(page).then(r=>r.ok?r.text():Promise.reject()).then(t=>new DOMParser().parseFromString(t,'text/html')));
   SV.set(k,PG.get(page).then(doc=>{const el=doc.getElementById(f.svg_id);if(!el||el.tagName.toLowerCase()!=='svg')throw 0;const svg=el.cloneNode(true);svg.querySelectorAll('script').forEach(x=>x.remove());
-    for(const n of [svg,...svg.querySelectorAll('*')])for(const a of [...n.attributes])if(/^on/i.test(a.name)||/^\s*javascript:/i.test(a.value))n.removeAttribute(a.name);
+    for(const n of [svg,...svg.querySelectorAll('*')])for(const a of [...n.attributes]){if(/^on/i.test(a.name)||/^\s*javascript:/i.test(a.value))n.removeAttribute(a.name);
+      /* 指向自己或祖先的 href（LaTeXML 漏了 </symbol></pattern> 时，后半张图被吞进花纹里、花纹再 href 回去）：
+         图已经残缺，Chrome 解析这种花纹继承链是指数级的，十来层就卡死主线程。不画这张图。 */
+      else if(/(^|:)href$/i.test(a.name)&&a.value[0]==='#'){const t=svg.querySelector(`[id="${CSS.escape(a.value.slice(1))}"]`);if(t&&t.contains(n))throw 0}}
     svg.setAttribute('xmlns','http://www.w3.org/2000/svg');const st=document.createElementNS('http://www.w3.org/2000/svg','style');st.textContent=SVCSS;svg.prepend(st);
     return URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}))}))}return SV.get(k)}
 function fillSvgs(el){el.querySelectorAll('img[data-svg]').forEach(img=>{const f={src:img.dataset.src,svg_id:img.dataset.svg};img.removeAttribute('data-svg');svgURL(f).then(u=>{img.src=u},()=>{(img.closest('figure')||img.closest('button'))?.remove()})})}
@@ -791,7 +794,7 @@ const lb=document.createElement('div');lb.id='lb';lb.hidden=true;lb.setAttribute
 lb.innerHTML='<div class="stg"><img alt=""></div><div class="lbar"><div class="cap"></div><span class="n"></span><a class="raw" target="_blank" rel="noopener">原图</a></div><button class="x" type="button" aria-label="关闭">×</button><button class="pv" type="button" aria-label="上一张">‹</button><button class="nx" type="button" aria-label="下一张">›</button>';
 document.body.append(lb);
 let LB={list:[],i:0,back:null};
-function lbShow(){const f=LB.list[LB.i],li=lb.querySelector('img');li.style.animation='none';void li.offsetWidth;li.style.animation='';li.classList.toggle('vec',!!f.svg_id||/\.svg$/i.test(f.src));if(f.svg_id){li.removeAttribute('src');svgURL(f).then(u=>{if(LB.list[LB.i]===f)li.src=u})}else li.src=f.src;li.alt=f.ref||'';lb.querySelector('.cap').innerHTML=`${rich(f.caption_zh)}<span class="src">原文 ${esc(f.ref||'')}</span>`;lb.querySelector('.n').textContent=LB.list.length>1?`${LB.i+1} / ${LB.list.length}`:'';lb.querySelector('.raw').href=f.svg_id?f.src.split('#')[0]+'#'+f.svg_id.replace(/\.pic\d+$/,''):f.src;const many=LB.list.length>1;lb.querySelector('.pv').hidden=!many;lb.querySelector('.nx').hidden=!many}
+function lbShow(){const f=LB.list[LB.i],li=lb.querySelector('img');li.style.animation='none';void li.offsetWidth;li.style.animation='';li.classList.toggle('vec',!!f.svg_id||/\.svg$/i.test(f.src));if(f.svg_id){li.removeAttribute('src');svgURL(f).then(u=>{if(LB.list[LB.i]===f)li.src=u},()=>{})}else li.src=f.src;li.alt=f.ref||'';lb.querySelector('.cap').innerHTML=`${rich(f.caption_zh)}<span class="src">原文 ${esc(f.ref||'')}</span>`;lb.querySelector('.n').textContent=LB.list.length>1?`${LB.i+1} / ${LB.list.length}`:'';lb.querySelector('.raw').href=f.svg_id?f.src.split('#')[0]+'#'+f.svg_id.replace(/\.pic\d+$/,''):f.src;const many=LB.list.length>1;lb.querySelector('.pv').hidden=!many;lb.querySelector('.nx').hidden=!many}
 function lbOpen(pid,i,back){const p=(S.day?.papers||[]).find(v=>v.id===pid);if(!p)return;LB={list:FG(p),i,back};lb.hidden=false;document.body.style.overflow='hidden';lbShow();lb.querySelector('.x').focus()}
 function lbClose(){lb.hidden=true;document.body.style.overflow='';LB.back?.focus()}
 const lbGo=d=>{LB.i=(LB.i+d+LB.list.length)%LB.list.length;lbShow()};
