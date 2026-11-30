@@ -9,7 +9,7 @@
  "overview": {
   "guide": [
    "感恩节这一批论文少，本期一半在讲 Agent 带来的新负载，而且瓶颈都不在 GPU 上。[[@2611.35212|Ambar]] 实测了工具沙箱：工具调用中位数 119 ms，等一次 LLM 回复要 2.6 s，等用户下一轮要 2.4 分钟，沙箱内存一直占着，结果主机内存申请到 93–96% 时 CPU 只用了 5–9%。它按 agent 在等什么把空闲沙箱搬到 [[cxl-memory|CXL 内存]]、SSD 或压缩，单机接纳的 agent 从 163 个到 965 个，中位任务时长只多 3–6%；读的时候注意 965 是实验投放的总数，IAA 压缩加速器那部分是按实测参数模拟的。同样是一个任务跑很多份 agent 副本，[[@2611.35172|一项关于 agent 启动策略的研究]]在客户端控制什么时候放出副本：先跑几个领头的，再让后面的从领头者轨迹的检查点分叉出来，SWE-bench Verified 上 64 个 agent 一批，完成时间比固定并发窗口短 20%，引擎不用改。[[@2611.35522|RedMem-Store]] 是小红书给 LLM 用户记忆做的存储引擎，多数用户只存几条记忆、又很少活跃，它在共享存储上做逻辑上的按用户隔离，P50 查询延迟比 Milvus 低最多 14.8 倍，已服务 4 亿用户、硬件成本降了九成以上。",
-   "推理侧的两篇低比特工作可以对照着读。[[@2611.35314|ZenAttention]] 面向流式视频扩散，直接在 [[nvfp4]] 存的 KV Cache 上算 4 比特 attention；它的诊断是 FP4 误差有固定方向，会经过 cache 一块块累积，所以加了闭式偏差校正，RTX 5090 上 self-attention 比 8 比特的 SageAttention2++ 快 1.23–1.50 倍，cache 显存降到 bf16 的三分之一，但速度只在这一张消费卡上测过。[[@2611.35534|SpecZip]] 压缩的是训练[[speculative-decoding|投机解码]]草稿模型用的目标模型隐藏状态缓存：按方差分配比特，把 34–55 TB 的缓存压 16 倍放进单机硬盘，草稿模型的[[acceptance-length|接受长度]]保持在原来的 99–101%，训练吞吐比在线训练高 1.95–3.25 倍。硬件方向，[[@2609.37693|一项 Ozaki 方案研究]]用 INT8、FP8、FP4 矩阵乘模拟 FP64，在 B300 上比原生 FP64 快最多 83 倍。",
+   "推理侧的两篇低比特工作可以对照着读。[[@2611.35314|ZenAttention]] 面向流式视频扩散，直接在 [[nvfp4]] 存的 KV Cache 上算 4 比特 attention；它的诊断是 FP4 误差有固定方向，会经过 cache 一块块累积，所以加了闭式偏差校正，RTX 5090 上 self-attention 比 8 比特的 SageAttention2++ 快 1.23–1.50 倍，cache 显存降到 bf16 的三分之一，但速度只在这一张消费卡上测过。[[@2611.35534|SpecZip]] 压缩的是训练[[speculative-decoding|投机解码]]草稿模型用的目标模型隐藏状态缓存：按方差分配比特，把 34–55 TB 的缓存压 16 倍放进单机硬盘，草稿模型的[[acceptance-length|接受长度]]保持在原来的 99–101%，训练吞吐比在线训练高 1.95–3.25 倍。低比特单元还能反过来算高精度。[[@2609.37693|一项 Ozaki 方案研究]]用 INT8、FP8、FP4 矩阵乘精确模拟 FP64 矩阵乘：把每个模数用哪种算法、选哪些模数写成最小化 GEMM 次数的搜索，FP8 方案从此前最少的 42 次 GEMM 降到 30 次，FP4 降到 59 次并证明在给定模数范围内不能更少，在 B300 上比原生 FP64 快最多 83 倍。读它时注意，B300 的 INT8 也被削弱了，INT8 方案在这张卡上反而比 cuBLAS 自带的 FP64 模拟慢；论文是初版，没有放代码。",
    "[[@2611.35270|一项多 LoRA 服务评测研究]]不提新系统，逐篇核对了 62 个多 [[lora]] 服务系统的实验：27 篇里叫「vLLM」的基线至少是五种不同配置，报告的提升从几个百分点到 57.9 倍，彼此不能比较；主实验的适配器数中位数只有 20 个，也没有带适配器编号的公开请求 trace。读这类论文前可以先拿它当检查清单。"
   ]
  },
@@ -28,7 +28,7 @@
   ],
   [
    "⭐ 精读",
-   3
+   4
   ]
  ],
  "papers": [
@@ -212,6 +212,79 @@
    }
   },
   {
+   "id": "2609.37693",
+   "title": "FP64 Is All You Want, INT8 Is All You Need, FP4/6/8 Is All You Have",
+   "title_zh": "把 FP64 模拟变成求最少 GEMM 的搜索，B300 上比原生 FP64 快 83 倍",
+   "affiliation": "ETH Zurich",
+   "primary_cat": "cs.DC",
+   "direction": "D",
+   "star": true,
+   "score": 0.48,
+   "links": {
+    "abs": "https://arxiv.org/abs/2609.37693",
+    "pdf": "https://arxiv.org/pdf/2609.37693",
+    "code": null
+   },
+   "summary_zh": "把用低精度 GEMM 模拟 FP64 的 Ozaki 方案归为一族，求最少 GEMM 数并给出下界。",
+   "abstract_zh": "Ozaki scheme II 通过对两两互素的模数取余数，用 INT8 矩阵乘法模拟 FP64 矩阵乘法，之后又出现了 FP8 和 FP4 的变体。我们把这些方案视为同一个族，并把方案的选择表述为一个组合规划问题：使低精度 GEMM 的数量最少。给定每个模数下由低精度 GEMM 计算该模数下乘积的有限种方式，我们对任意格式、累加器和内积维度，找出 GEMM 数最少的模数与方式的选择，并推导整个族上 GEMM 数的下界。将该方法应用于当前 GPU 的各种格式，得到了==首个 FP6 方案==、比以往任何方案 GEMM 数都更少的 FP8 方案，以及一个 FP4 方案；下界表明，在模数落在指定范围内的该族方案中，这个 FP4 方案所需的 GEMM 数最少。在三种 Blackwell GPU 上实现后，INT8、FP8 和 FP4 方案都比原生 FP64 更快，在 B300 上**最高快 83 倍**。",
+   "abstract_en": "Ozaki scheme II emulates FP64 matrix products with INT8 ones through residues modulo pairwise coprime moduli, and variants for FP8 and FP4 have followed. We treat these schemes as one family and pose the choice of a scheme as a combinatorial program that minimizes the number of low-precision GEMMs. Given, for each modulus, a finite set of ways to compute products modulo it from low-precision GEMMs, we find the choice of moduli and ways with the fewest GEMMs, for any format, accumulator and inner dimension, and derive lower bounds on the GEMM count over the whole family. Applied to the formats of current GPUs, the method gives the first FP6 schemes, an FP8 scheme with fewer GEMMs than any previous one, and an FP4 scheme that the bounds show needs the fewest GEMMs of any scheme in the family whose moduli lie in a stated range. Implemented on three Blackwell GPUs, the INT8, FP8 and FP4 schemes run faster than native FP64, up to 83x on B300.",
+   "batch": "2026-11-27",
+   "heat": {
+    "hf": 0,
+    "hn": 233
+   },
+   "analysis": [
+    "新 GPU 的 FP64 吞吐不升反降：B300 原生 FP64 只有约 1.4 TFLOP/s，同卡 FP4 约 15 PFLOP/s。[[ozaki-scheme-ii|Ozaki II]] 用低精度单元精确算 FP64 矩阵乘：把矩阵缩放截成 53 位以内的整数，对一组两两互素的模数分别取余，在低精度单元上做余数的 GEMM，再用[[chinese-remainder-theorem|中国剩余定理]]拼回结果。INT8 装得下 256 以内的全部余数，每个模数 1 次 GEMM，共 16 次；FP8、FP4 只能表示很短的连续整数，已有方案把余数拆成两个「肢」（像两位数字），每个模数 3–4 次，且每种格式各写一套。论文把这些方案看作一族，把选模数、选算法写成==最小化 GEMM 总数的组合规划==，对任意格式、累加器和内积维度 K 求最优解。",
+    "每个模数的候选算法有单肢 1 次、双肢逐项相乘 4 次，以及 Karatsuba 式的 [[toom-cook|Toom 形式]]（双肢 3 次）；约束是 FP32 累加器只在 2^24 以内精确，且模数乘积要超过 K·2^107。在 K=16384 下，搜索出的 FP8 方案只要 30 次 GEMM，此前最好是 42 次：它混用 15 个单肢模数和 5 个双肢模数，因为单肢只要求每个余数类里有一个能表示的值，可用的模数从 32 放宽到 49。FP4 从 75 次降到 59 次，与同期的 AWE 持平，**下界证明在模数不超过 474（或为不超过约 2.5 亿的素数）时，没有 FP4 方案能少于 59 次**。FP6 第一次有了方案，次数与 FP8 相同。",
+    "在 B200、B300、RTX PRO 6000 上做 8192 到 32768 的方阵，所有配置都比原生 cublasDgemm 快，B300 上 FP4 方案在 n=32768 时快 83 倍；但 B300 的 INT8 也被削到 167 TOPS，INT8 方案在那里比 cuBLAS 自带的 FP64 模拟慢至少 3.1 倍。保留意见有三条。截断只保留每行最大元素的 53 位，行内数值跨度大时小元素丢低位，误差可能超过原生；消掉这部分损失，跨度 2^16 时 FP4 要从 59 次升到 78 次。精确性依赖张量核在 FP32 里无舍入地累加 2^24 以内的整数，B200/B300 的指令文档没有承诺，作者只在 B200 上验证过。GEMM 数只在大尺寸下决定耗时，n=8192 时 B200 上 GEMM 只占约一半时间。论文是初版，没有给代码。",
+    "对只能拿到 B300、Rubin 这类 FP64 被削弱的 GPU、又需要 FP64 GEMM 的科学计算用户，FP4/FP8 模拟已经比原生快，INT8 路线在 B300 上反而吃亏。新格式只要给出取值集合和累加器精度，就能用这套搜索得到方案和下界。"
+   ],
+   "star_reasons": [
+    "把各种低精度格式的 FP64 模拟统一成一个可求最优解的问题，FP8 从 42 次 GEMM 降到 30 次",
+    "给出 GEMM 数下界，证明 FP4 方案在给定模数范围内已是最少",
+    "三种 Blackwell GPU 实测，B300 上比原生 FP64 快 83 倍"
+   ],
+   "figures": [
+    {
+     "src": "https://arxiv.org/html/2609.37693v1/channels.svg",
+     "ref": "Figure 3",
+     "caption_zh": "FP4（E2M1）上一个 Ozaki II 方案的结构：两个矩阵对每个模数取余，拆成 FP4 的肢平面做 GEMM，最后用 CRT 拼回。图里画了 19 个模数中的两个，**模数 169 要 3 次 GEMM，115 要 4 次**。",
+     "after": 1
+    },
+    {
+     "src": "https://arxiv.org/html/2609.37693v1/times_nn.svg",
+     "ref": "Figure 7",
+     "caption_zh": "三种 GPU、三种尺寸下单次调用的耗时，标签是相对原生 FP64 的加速倍数。看 B300 一栏：FP4（E2M1）在 n=32768 时到 83 倍，INT8 因为该卡 INT8 被削弱反而落后于 cuBLAS 自带的模拟。",
+     "after": 3
+    },
+    {
+     "src": "https://arxiv.org/html/2609.37693v1/forms.svg",
+     "ref": "Figure 4",
+     "caption_zh": "一个模数下的几种算法：逐项相乘要 4 次 GEMM，模数整除基数平方时省掉一项变 3 次，==Toom 形式==用 (A0+A1)(B0+B1) 凑出交叉项也是 3 次。"
+    },
+    {
+     "src": "https://arxiv.org/html/2609.37693v1/hwgap_col.svg",
+     "ref": "Figure 1",
+     "caption_zh": "各代 GPU 各格式的峰值吞吐（对数轴）。FP64 在 B300 上明显下降，而 FP8、FP4 一路上升，这是用低精度模拟 FP64 的出发点。"
+    },
+    {
+     "src": "https://arxiv.org/html/2609.37693v1/ksweep.svg",
+     "ref": "Figure 6",
+     "caption_zh": "最少 GEMM 数随内积维度 K 的变化。6 位格式从 2^14 到 2^17 最多多出 12 次，4 位格式最多多 2 次，INT8 一直是 16 次左右。"
+    },
+    {
+     "src": "https://arxiv.org/html/2609.37693v1/phaseshare.svg",
+     "ref": "Figure 9",
+     "caption_zh": "一次调用的时间花在哪：n=32768 时 GEMM 至少占四分之三，n=8192 时在 B200 上只占约一半，所以小尺寸下 GEMM 数不能单独决定快慢。"
+    }
+   ],
+   "translation": {
+    "pdf": "https://dailypapers-files.awesomedays.workers.dev/papers/2609.37693v1/2609.37693v1.zh.pdf",
+    "zip": "https://dailypapers-files.awesomedays.workers.dev/papers/2609.37693v1/2609.37693v1_out.zip"
+   },
+   "boosted": "star"
+  },
+  {
    "id": "2611.35534",
    "title": "SpecZip: Efficient Speculative Drafter Training on Compressed Hidden-State Caches",
    "title_zh": "SpecZip：在压缩隐状态缓存上高效训练投机解码草稿模型",
@@ -286,29 +359,6 @@
    "abstract_zh": "大语言模型的 token 生成常受限于内存带宽，因为每一步都要读取模型权重和 key-value 历史。高带宽内存（HBM）把动态随机存取存储器（DRAM）die 堆叠起来以满足这一需求，但放在单 reticle 逻辑 die 旁边的 HBM 受限于 die 周长，而叠在逻辑 die 上方的 HBM 则面临散热与供电相互耦合的约束。Z-Angle Memory 和 massive orthogonal stacking assembly（MOSAIC）等直立封装把 DRAM die 竖起来，以获得整个面积上的互连和散热间隙。然而，同一条边要同时承载电源、命令和数据，因此热量和电压降决定了带宽，而且大量窄通道可能使片上 mesh 拥塞。所提出的处理器因此把由边缘键合 DRAM die 组成的液冷 cube 放在 reticle 尺寸的逻辑 die 上，并把每个核心的数据映射到它上方的通道。我们用一个联合散热、供电网络、布线、组装和推理延迟的设计空间探索来确定这一设计的规模。在已有的 bump pitch 下，较粗的边缘触点使处理器达到 **2.6 TB/s**，而逻辑 die 旁的 HBM 为 8.9 TB/s。在预期的 pitch 下，它达到 **45.2 TB/s**（受供电电压降限制），而对比方案为 14.9 TB/s。对于参数量 8 到 70 billion、目标为每 token 12 ms 的三个模型，它的 decode 吞吐为逻辑 die 旁 HBM 的 **2.1-2.4 倍**（host 步时间按 H100 实测校准；host 步时间为 0-4 ms 时为 2.0-3.4 倍），首 token 延迟相近，算力相同。",
    "abstract_en": "Token generation in large language models is often limited by memory bandwidth, because every step fetches model weights and the key-value history. High-bandwidth memory (HBM) stacks dynamic random-access memory (DRAM) dies to meet this demand, yet HBM beside a single-reticle logic die is bounded by the die perimeter, and HBM above the logic faces coupled cooling and power-feed constraints. Upright packages such as Z-Angle Memory and massive orthogonal stacking assembly (MOSAIC) turn DRAM dies on edge to gain area-wide links and cooling gaps. However, one shared edge then carries power, commands and data, so heat and voltage drop govern bandwidth, and the many narrow channels may congest the on-chip mesh. The proposed processor therefore places liquid-cooled cubes of edge-bonded DRAM dies on a reticle-scale logic die and maps the data of each core to the channels above it. We size this design with a design space exploration that joins cooling, power distribution, wiring, assembly and inference latency. With demonstrated bump pitches, the coarse edge contacts hold the processor at 2.6 TB/s against 8.9 TB/s for HBM beside the logic. With projected pitches, it reaches 45.2 TB/s, capped by supply voltage drop, against 14.9 TB/s. For three models of 8 to 70 billion parameters targeting 12 ms per token, it delivers 2.1-2.4x the decode throughput of HBM beside the logic with host step time calibrated to H100 runs (2.0-3.4x over 0-4 ms), at similar first-token latency and equal compute.",
    "batch": "2026-11-27"
-  },
-  {
-   "id": "2609.37693",
-   "title": "FP64 Is All You Want, INT8 Is All You Need, FP4/6/8 Is All You Have",
-   "title_zh": "FP64 是你想要的，INT8 是你需要的，FP4/6/8 是你拥有的",
-   "affiliation": "",
-   "primary_cat": "cs.DC",
-   "direction": "D",
-   "star": false,
-   "score": 0.48,
-   "links": {
-    "abs": "https://arxiv.org/abs/2609.37693",
-    "pdf": "https://arxiv.org/pdf/2609.37693",
-    "code": null
-   },
-   "summary_zh": "把用低精度 GEMM 模拟 FP64 的 Ozaki 方案归为一族，求最少 GEMM 数并给出下界。",
-   "abstract_zh": "Ozaki scheme II 通过对两两互素的模数取余数，用 INT8 矩阵乘法模拟 FP64 矩阵乘法，之后又出现了 FP8 和 FP4 的变体。我们把这些方案视为同一个族，并把方案的选择表述为一个组合规划问题：使低精度 GEMM 的数量最少。给定每个模数下由低精度 GEMM 计算该模数下乘积的有限种方式，我们对任意格式、累加器和内积维度，找出 GEMM 数最少的模数与方式的选择，并推导整个族上 GEMM 数的下界。将该方法应用于当前 GPU 的各种格式，得到了==首个 FP6 方案==、比以往任何方案 GEMM 数都更少的 FP8 方案，以及一个 FP4 方案；下界表明，在模数落在指定范围内的该族方案中，这个 FP4 方案所需的 GEMM 数最少。在三种 Blackwell GPU 上实现后，INT8、FP8 和 FP4 方案都比原生 FP64 更快，在 B300 上**最高快 83 倍**。",
-   "abstract_en": "Ozaki scheme II emulates FP64 matrix products with INT8 ones through residues modulo pairwise coprime moduli, and variants for FP8 and FP4 have followed. We treat these schemes as one family and pose the choice of a scheme as a combinatorial program that minimizes the number of low-precision GEMMs. Given, for each modulus, a finite set of ways to compute products modulo it from low-precision GEMMs, we find the choice of moduli and ways with the fewest GEMMs, for any format, accumulator and inner dimension, and derive lower bounds on the GEMM count over the whole family. Applied to the formats of current GPUs, the method gives the first FP6 schemes, an FP8 scheme with fewer GEMMs than any previous one, and an FP4 scheme that the bounds show needs the fewest GEMMs of any scheme in the family whose moduli lie in a stated range. Implemented on three Blackwell GPUs, the INT8, FP8 and FP4 schemes run faster than native FP64, up to 83x on B300.",
-   "batch": "2026-11-27",
-   "heat": {
-    "hf": 0,
-    "hn": 233
-   }
   },
   {
    "id": "2611.35456",
