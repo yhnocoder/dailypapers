@@ -29,5 +29,7 @@ Use the whole range and two decimals (0.62, not 0.6): the score orders the issue
 
 `star_candidate`: score ≥0.75 AND worth a full read; `star_why` ≤40 Chinese chars.
 
-## ⭐
-At least two of: core generative-modelling question; rigorous large-scale evidence; open model/code or a major technical report; a finding that changes common beliefs.
+## ⭐ (main session's final pick, at most 5 per issue; zero is fine)
+Prerequisite: the paper's main contribution addresses a core generative-modelling question — being relevant to the topic is not enough.
+Then at least two of: rigorous large-scale evidence; open model/code or a major technical report; a finding that changes common beliefs.
+Count a criterion only if the paper's own evidence supports it after the reservations: if the full read shows the claim behind it is overstated, confounded or untested, it does not count.
