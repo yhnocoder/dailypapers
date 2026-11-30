@@ -8,7 +8,7 @@
  "rules_version": "v3",
  "overview": {
   "guide": [
-   "本期三篇 ⭐ 都和「模型到底看了图的哪里、看得多细」有关。[[@2611.35551|Four Tokens to Find Waldo]] 认为多轮裁剪放大的主动视觉搜索大多多余：模型看一眼缩略图就知道该看哪几处，于是把搜索固定为「一次提出所有候选框、并行检查、汇总」三轮，骨干冻结、只学 4 个前缀向量。冻结的 Gemma-4-26B 找 Waldo 从 0% 升到 53.0%；读时注意训练数据是按各基准配的，WaldoBench 测试集也只有 53 张图。[[@2611.35166|Losing Sight of the Image]] 让 VLM 把密集散点图写成坐标，发现所有模型越写到后面点越不准，最后一段比第一段低 10–22 个百分点，反转输出顺序后精度跟着输出位置走，错误还都能通过格式校验。",
+   "本期最值得读的是 [[@2611.35166|Losing Sight of the Image]]：让 VLM 把密集散点图写成几百个坐标，每个点都能回到图上核对，于是能测出模型写到后面还看不看图。五个模型都是越写越不准，最后一段比第一段低 10–22 个百分点；让 GPT-5.6 Luna 反过来从右往左写，精度跟着输出位置走而不是跟着图上位置走，错误的输出还都能通过格式校验。读时注意，输出顺序的干预只在一个模型上做成。同样关心「看图看得多细」的 [[@2611.35551|Four Tokens to Find Waldo]] 认为多轮裁剪放大大多多余，把搜索固定为「一次提出所有候选框、并行检查、汇总」三轮，冻结骨干、只学 4 个前缀向量，冻结的 Gemma-4-26B 找 Waldo 从 0% 升到 53.0%，不过训练数据是按各基准配的。",
    "长视频方面，[[@2611.35456|Memryoshka]] 发现同样的存储里把视觉 token 存粗一点、多留几倍的帧，答题反而更准：1.8 MB 时每个 token 从 4,096 比特降到 512 比特，LVBench 准确率从 36.8% 升到 43.0%。它把 token 编成可截短的比特流，存满了就统一截短。[[@2611.35465|VideoNPC]] 和 [[@2611.35368|VideoDispatch]] 则让 Agent 在长视频里检索证据，可以和这条「多存、存粗」的记忆路线对照着读。",
    "其余几篇里，[[@2611.35217|Granite Embedding Vision R2]] 是 IBM 开源的 748M 视觉文档检索模型，每秒编码 35 页；[[@2611.35321|VV-OPD]] 在蒸馏时逐步核验老师推理里的视觉断言，数学推理比普通 on-policy 蒸馏高 6.86 个点；[[@2611.27425|TrojanMaxxing]] 让 LLM Agent 直接改 VLM 权重植入后门，不经任何训练，内容审核任务上攻击成功率 93%–100%。"
   ]
@@ -28,143 +28,10 @@
   ],
   [
    "⭐ 精读",
-   3
+   1
   ]
  ],
  "papers": [
-  {
-   "id": "2611.35551",
-   "title": "Four Tokens to Find Waldo: Steering Deterministic Visual Search in Frozen VLMs",
-   "title_zh": "冻结 VLM 只学 4 个前缀向量，三轮并行裁剪就能在大图里找到 Waldo",
-   "affiliation": "谷歌、约翰斯·霍普金斯大学",
-   "primary_cat": "cs.CV",
-   "direction": "B",
-   "star": true,
-   "score": 0.58,
-   "links": {
-    "abs": "https://arxiv.org/abs/2611.35551",
-    "pdf": "https://arxiv.org/pdf/2611.35551",
-    "code": null
-   },
-   "summary_zh": "把多轮裁剪放大式主动视觉搜索压缩为单轮，无需全骨干强化学习即可在冻结 VLM 上做细粒度视觉推理。",
-   "abstract_zh": "面对“Waldo 在哪里？”这类细粒度视觉推理任务，近期的 Vision-Language Model（VLM）采用主动视觉搜索，以多轮方式动态检查图像。现有方法把搜索执行为跨多轮的“裁剪并放大”动作与推理的串行链，轨迹开放式、不确定，需要代价高昂的全骨干强化学习（RL），延迟也高。事实上，现代 VLM 已能在单轮内对全局场景进行推理并定位感兴趣区域，因此可以对各个区域独立分析局部细节，而不必逐步探索。基于这一观察，我们把开放式搜索压缩为==确定性的三轮轨迹==：VLM 先根据全局视图提出搜索策略和所有候选裁剪区域，再并行检查每个放大后的图块得到局部发现，最后汇总成最终答案。充分利用 VLM 自身的能力，我们只需通过监督微调学习**少至四个前缀 token**，并保持模型完全冻结，即可引导这一搜索。在五个具有挑战性的细粒度基准上，我们的方法始终优于多轮 RL 方法和前沿闭源模型，在 WaldoBench 上超过 Claude Opus 4.8 达 15.3%，把提出的裁剪区域作为即插即用的视觉前端迁移时，可将 Gemini 3.1 Pro 提升最多 50.4%。",
-   "abstract_en": "To tackle fine-grained visual reasoning, such as the classic \"Where is Waldo?\", recent Vision-Language Models (VLMs) adopt active visual search, which dynamically examines images in a multi-turn paradigm. Existing methods execute the search as a sequential chain of crop-and-zoom actions and reasoning across turns, resulting in an open-ended trajectory that requires costly full-backbone reinforcement learning (RL) and incurs high latency. In fact, modern VLMs can already reason over the global scene and locate regions of interest in a single turn, allowing them to be analyzed independently for fine local details rather than through step-by-step exploration. Building on this insight, we collapse open-ended search into a deterministic three-turn trajectory: the VLM first proposes a search policy and all candidate crops from the global view, next inspects each zoomed-in patch in parallel to produce local findings, and then aggregates them into a final answer. Fully leveraging the VLM's own capabilities, we can steer this search simply by learning as few as four prefix tokens via supervised fine-tuning while keeping the model completely frozen. Across five challenging fine-grained benchmarks, our method consistently outperforms both multi-turn RL methods and frontier proprietary models, surpassing Claude Opus 4.8 by 15.3% on WaldoBench and boosting Gemini 3.1 Pro by up to 50.4% when transferring proposed crops as a plug-and-play visual front-end.",
-   "batch": "2026-11-27",
-   "analysis": [
-    "高分辨率图像进 VLM 前会被压到固定的视觉 token 预算里，Waldo 这种只占画面千分之一的目标直接糊掉。现有的[[active-visual-search|主动视觉搜索]]（如 DeepEyes）让模型每轮裁一块、放大、再决定下一步，轮数随图而变，只能靠全参数 RL 训练，推理也慢。这篇论文认为这种逐步探索大多是多余的：模型看一眼缩略图就已经知道该看哪几处，缺的只是细节，而各处之间没有先后依赖。所以作者把搜索固定成三轮，并且**只学 4 个前缀向量、骨干完全冻结**，就让模型按这个流程走。",
-    "三轮是这样的。第一轮==Propose==：模型看全图和问题，写一段搜索思路（要找什么特征、后两轮各做什么），再写一段 Python，一次给出所有候选框和各自的放大倍数；找 Waldo 时是 5 个红白条纹的可疑位置各放大 3 倍，数草莓时是切成 3×3 网格。第二轮 Inspect：每块从原图裁出重新编码，共用第一轮的 [[kv-cache|KV cache]]，作为一个 batch 并行处理，各自写一条发现（「条纹是毛巾，不是他」）。第三轮 Aggregate：读全部发现，排除干扰项、去掉切缝上重复数的物体，给出答案。控制这一切的是拼在第一轮输入最前面的 4 个连续向量（[[prefix-tuning]]），在 Gemma-4-4B 上约 1.02 万个参数、20.5 KB。训练数据是 1,400 条三轮轨迹：140 条人工标注作种子，其余由 Gemini 3.1 Pro 照着种子生成。",
-    "最醒目的结果在 WaldoBench（53 张测试图，预测点落在真实位置 5% 范围内算对）：冻结的 Gemma-4-26B 直接回答是 0.0%，加上前缀后到 53.0%，Claude Opus 4.8 是 37.7%，GPT-5.5 是 35.8%。密集计数（UNICBench 最难的一档）上，同一个 26B 模型从 10.1% 到 65.5%，Gemini 3.1 Pro 是 15.8%。和训练过的搜索方法比，4B 模型在 HR-Bench 4K 上 82.1%，DeepEyes-7B 是 75.1%；端到端延迟 2.8 秒，DeepEyes 4.2 轮用 5.1 秒，ZoomEye 平均 13.5 轮用 10.2 秒。",
-    "前缀为什么必要？作者把同样的三轮流程写成系统提示词交给冻结模型，V* Bench 掉到 32.1%，比不搜索直接答的 76.6% 还低，计数难档只剩 3.8%。前缀长度上，1 个向量就从 76.6% 拉到 87.4%，4 个到 92.0%，再加到 8、16 个只多不到 0.9 个点。另一个发现是第一轮的方案可以单独拿走：4B 模型提出的裁剪框交给没改过的 Gemini 3.1 Pro 去看、去汇总，计数难档涨 50.4 个点，四个不同大小的模型接上后难档都落在约 64.6%。作者据此认为瓶颈在「去哪里看」，不在模型大小。",
-    "保留意见有四条。第一，训练数据是按五个基准逐一配的：计数用 FSC-147、超高清用 DIV8K，VDiff-Bench 官方数据没公开，测试集也是作者按原流程自己合成的，所以和闭源模型的零样本对比并不对等。第二，轨迹由 Gemini 3.1 Pro 生成，**我怀疑一部分提升来自蒸馏 Gemini 的搜索规划，再加上并行裁剪这个工具**，而作者没有让闭源模型在同样的工具下跑一次。第三，WaldoBench 只有 53 张图，按这个数算，超过 Claude 的 15.3 个点大约是 8 张图；基线分数抄自排行榜，作者自己的评测还对图做了超分辨率处理。第四，和 DeepEyes 等方法比时骨干不同（Gemma-4-4B 对 Qwen2.5-VL-7B），没有同骨干的 RL 对照。另外，图 5 里计数曲线的 65.5% 是 26B 的结果，而同图其余曲线和表 5 用的是 4B（64.5%），作者没说明。固定三轮也处理不了「先读出线索、才知道下一处看哪」的两步查找，作者在失败案例里承认了这一点。",
-    "对做高分辨率感知、文档或 GUI 理解的人，这篇的建议很直接：在上多轮 RL 之前，先试「一次提出所有区域、并行看、再汇总」，再配上 KV cache 复用，延迟和训练成本都低一个量级。前缀只有几十 KB，同一个冻结部署可以按任务换前缀，不担心[[catastrophic-forgetting|遗忘]]。只用闭源 API 的团队，可以用一个小模型做第一轮，把裁好的图块交给大模型，代价是每题平均要多看 9 块左右的图。"
-   ],
-   "star_reasons": [
-    "用 4 个前缀向量替代全参数多轮 RL，骨干完全冻结",
-    "冻结的 Gemma-4-26B 在找 Waldo 和密集计数上从接近 0 升到五六成，延迟低于多轮 RL 搜索",
-    "第一轮裁剪方案可直接迁移给其他模型，包括 Gemini"
-   ],
-   "figures": [
-    {
-     "src": "https://arxiv.org/html/2611.35551v1/figure3_method_overview.png",
-     "ref": "Figure 3",
-     "caption_zh": "三轮流程：第一轮写出搜索思路和裁剪代码，第二轮每个图块并行检查（共用第一轮的 KV cache），第三轮汇总排除干扰项。左上角 s1–s4 就是唯一训练的 4 个前缀向量。",
-     "after": 2
-    },
-    {
-     "src": "https://arxiv.org/html/2611.35551v1/examples_combined.png",
-     "ref": "Figure 4",
-     "caption_zh": "三类任务的实际轨迹：找 Waldo 时对可疑位置定点放大；数车时切成 4×3 网格，最后减去切缝上重复计数的 111 辆；找不同时把两张图按 3×3 对齐成对比较。"
-    },
-    {
-     "src": "https://arxiv.org/html/2611.35551v1",
-     "svg_id": "S4.F5.pic1",
-     "ref": "Figure 5",
-     "caption_zh": "前缀向量个数的消融：0 到 1 个时提升最大，4 个基本饱和。我对照表 3 看，计数（右）那条曲线的数值对应的是 26B 模型。"
-    },
-    {
-     "src": "https://arxiv.org/html/2611.35551v1/figure2_paradigm_comparison.svg",
-     "ref": "Figure 2",
-     "caption_zh": "上：逐轮搜索，轮数不固定；下：本文的三轮并行搜索，所有候选区域在第一轮一次提出。"
-    }
-   ],
-   "translation": {
-    "pdf": "https://dailypapers-files.awesomedays.workers.dev/papers/2611.35551v1/2611.35551v1.zh.pdf",
-    "zip": "https://dailypapers-files.awesomedays.workers.dev/papers/2611.35551v1/2611.35551v1_out.zip"
-   }
-  },
-  {
-   "id": "2611.35456",
-   "title": "Memryoshka: Adaptive-Fidelity Video Memory for Streaming VLMs",
-   "title_zh": "视觉记忆存得粗一点、多存几帧，长视频问答反而更准",
-   "affiliation": "多伦多大学、Vector 研究所、大学健康网络、不列颠哥伦比亚大学、斯坦福大学、滑铁卢大学、三星多伦多 AI 中心、约克大学、英伟达",
-   "primary_cat": "cs.CV",
-   "direction": "C",
-   "star": true,
-   "score": 0.56,
-   "links": {
-    "abs": "https://arxiv.org/abs/2611.35456",
-    "pdf": "https://arxiv.org/pdf/2611.35456",
-    "code": null
-   },
-   "summary_zh": "把视觉 token 存为嵌套比特流，在固定内存预算下联合分配帧、token 与精度，无需训练。",
-   "abstract_zh": "现有的流式 VLM 记忆系统通过选择、合并或丢弃视觉证据来管理有限的存储，往往以固定精度保留表示。我们观察到，视觉 token 沿特征维度高度可压缩，对下游准确率影响很小。这揭示了一个关键权衡：在固定的记忆预算下，以较低保真度保留更广的时间覆盖，可能优于以高精度保留较少的观测。我们提出 Memryoshka，一种免训练的==自适应保真度记忆==，在帧、token 和精度之间联合分配存储。视觉 token 以嵌套比特流存储，更长的前缀可恢复越来越精细的细节。由共享的“每比特价格”决定保留哪些证据以及保留多高精度，使已存储的编码可以逐步截短，而无需重新访问过去的帧。在长视频和流式基准上，在相同的 prefill 上下文预算下，Memryoshka 与不设上限的全精度记忆的平均准确率相当，**仅用 7.2 MB 存储，比存储一小时全精度视觉 token 少约 1,000 倍**。它相比现有视觉记忆基线有大幅提升。这些结果表明，联合调整时间覆盖与表示保真度对高效的长期视觉记忆十分重要。",
-   "abstract_en": "Existing streaming VLM memory systems manage limited storage by selecting, merging, or discarding visual evidence, often retaining representations at fixed precision. We observe that visual tokens are highly compressible along their feature dimension with little loss in downstream accuracy. This reveals a key trade-off: under a fixed memory budget, preserving broader temporal coverage at lower fidelity may be preferable to retaining fewer observations at high precision. We introduce Memryoshka, a training-free adaptive-fidelity memory that jointly allocates storage across frames, tokens, and precision. Visual tokens are stored as nested bitstreams, where longer prefixes recover increasingly finer detail. A shared price per bit determines which evidence to retain and at what precision, allowing stored codes to be progressively shortened without revisiting past frames. Across long-video and streaming benchmarks, Memryoshka matches the average accuracy of an uncapped full-precision memory under the same prefill context budget, using just 7.2 MB of storage, roughly 1,000 times less than storing one hour of full-precision visual tokens. It substantially improves performance over existing visual-memory baselines. These results highlight the importance of jointly adapting temporal coverage and representation fidelity for efficient long-term visual memory.",
-   "batch": "2026-11-27",
-   "analysis": [
-    "流式视频助手要在问题出现之前决定存下什么：Qwen2.5-VL-7B 每秒取一帧，一小时就是 6.6 GB 视觉 token。现有的视觉记忆只决定留哪些帧、哪些 token，留下的一律按原精度存。这篇论文发现，在同样的存储里把每个 token 存得粗一点、换来多存几倍的帧，答题反而更准。==Memryoshka== 据此做了一个免训练的记忆：用一组 PCA 基把 token 投影量化，再把全部比特按「能减少多少重建误差」排成一条==嵌套比特流==，任意前缀都能解码。所有 token 共用一个「每比特价格」（[[lagrangian-bit-allocation]]），存储满了就提价，新旧证据一起被截短或丢弃，不用回看原帧。",
-    "关键证据是用同一个写入器、只换编码长度的对照（LVBench 长视频问答，每题最多读出 1,000 个位置）。存储上限 1.8 MB 时，每个 token 存满 4,096 比特只能留下 6.5% 的帧，准确率 36.8%；改存 512 比特，帧留到 12.0%，准确率升到 43.0%。但到 28.7 MB 时最好的长度变成 1,024 比特，**没有哪个固定精度在所有预算下都最好**；Memryoshka 不用预先选长度，在 30 组设置（两个读者模型、三档存储、五种评测条件）里都落在事后挑出的最佳固定长度 0.6 个点以内。主表里，7.2 MB 存储下它在六个基准上平均 59.7%，存下全部 token 的全精度记忆是 59.4%。",
-    "「追平全精度记忆」要打折扣：两者共用 1,000 个位置的读出预算，存得再多也只能读这么多，这说明瓶颈在读出，而不是 7.2 MB 装得下一小时的信息。和基线的差距也不全来自自适应精度：按表里的数字算，同一写入器存满 4,096 比特时 LVBench 已有 41.5%，比最强基线 CausalMem 高 8.1 个点，自适应精度再加 4.2 个点，我怀疑前一部分主要来自它按 CLIP 相似度挑帧的读出。流式基准上它不如偏向最近帧的方法（OVO-Bench 53.2% 对 SAVEMem 64.6%），要强制读入最近 4 帧才追上；测过的读者模型都不超过 7B。",
-    "对做可穿戴助手、长时监控这类「一直在录、偶尔提问」系统的人，这套编码换模型只要重拟合一次 PCA，记忆大小不随视频变长，代价是每次提问要多 prefill 1,000 个位置。我觉得以后比较视觉记忆时应该把精度也当作可调的一维，否则固定原精度的基线会吃亏。"
-   ],
-   "star_reasons": [
-    "发现在固定存储下降低精度换时间覆盖更划算",
-    "免训练，7.2 MB 记忆在长视频上追平全精度",
-    "与 4 类视觉记忆和 5 种 KV-cache 方法对照"
-   ],
-   "figures": [
-    {
-     "src": "https://arxiv.org/html/2611.35456v1/Figure2_overview_v31.png",
-     "ref": "Figure 2",
-     "caption_zh": "三步流程：左边把每帧的视觉 token 编成可截短的==嵌套比特流==；中间按共享的每比特价格决定缩短、丢 token 还是丢整帧；右边提问时按文本相似度取回证据，解码后交给冻结的 VLM。",
-     "after": 1
-    },
-    {
-     "src": "https://arxiv.org/html/2611.35456v1/Figure1c_teaser_v29.svg",
-     "ref": "Figure 1(c)",
-     "caption_zh": "LVBench 上自适应精度和固定 4,096 比特编码的对比，横轴是存储（对数）。预算越小差距越大，1.8 MB 时**高出 6.4 个点**（43.2% 对 36.8%）。",
-     "after": 2
-    },
-    {
-     "src": "https://arxiv.org/html/2611.35456v1/Figure3b_kv_v8.svg",
-     "ref": "Figure 3(b)",
-     "caption_zh": "和流式 KV-cache 记忆的对比：横轴是每个视频存下的字节数。KV-cache 方法存 1.1–54.6 GB，准确率 31.6–40.4%；Memryoshka 只存 7.2–28.7 MB，准确率 45.7–49.7%。"
-    },
-    {
-     "src": "https://arxiv.org/html/2611.35456v1/Figure1b_teaser_v30.svg",
-     "ref": "Figure 1(b)",
-     "caption_zh": "六个基准的平均准确率随存储预算的变化，Memryoshka 在三档预算下都比其他视觉记忆基线高 6–8 个点。"
-    },
-    {
-     "src": "https://arxiv.org/html/2611.35456v1/Figure3a_kv_v7.svg",
-     "ref": "Figure 3(a)",
-     "caption_zh": "固定 100 MB 存储、放宽读出预算时的 LVBench 准确率：Memryoshka 从 44.9% 升到 50.5%，KeyRec 和 SAVEMem 都低于 33%，SAVEMem 放开内部存储上限到 100 MB 也只有 36.3%。"
-    },
-    {
-     "src": "https://arxiv.org/html/2611.35456v1/Figure4b_v2.svg",
-     "ref": "Figure 4(b)",
-     "caption_zh": "推广到音视频：Qwen2.5-Omni-7B 在 LVOmniBench 上，7.2 MB 的记忆得到 33.7%，高于直接输入全部音视频（约 1.1 GB）的 32.0%。"
-    },
-    {
-     "src": "https://arxiv.org/html/2611.35456v1/Figure4a_v3.svg",
-     "ref": "Figure 4(a)",
-     "caption_zh": "推广到机器人策略：SimpleMemVLA 在 RMBench 上换用 Memryoshka 编码，256 KiB 存储时成功率 95%，原版策略用 56 倍的存储是 94%。"
-    }
-   ],
-   "translation": {
-    "pdf": "https://dailypapers-files.awesomedays.workers.dev/papers/2611.35456v1/2611.35456v1.zh.pdf",
-    "zip": "https://dailypapers-files.awesomedays.workers.dev/papers/2611.35456v1/2611.35456v1_out.zip"
-   }
-  },
   {
    "id": "2611.35166",
    "title": "Losing Sight of the Image in Long Chart Extraction",
@@ -184,10 +51,12 @@
    "abstract_en": "Vision-language models (VLMs) are increasingly used to turn scientific figures into structured data, a task that requires long outputs grounded in a single image. Chart digitization makes this grounding measurable, because every emitted coordinate has a verifiable referent in the image. We evaluate five VLMs from four model families, including a Gemma 4 31B fine-tuned on 22,285 annotated biomedical charts, on 175 real figure panels and 300 synthetic charts with exhaustive ground truth. On dense scatter plots, the share of extracted points that match a real marker is lower late in the output than early for every model, and the decline persists after controlling for incomplete annotation. Reversing the emission order in GPT-5.6 Luna changes where precision falls, providing evidence that emission order, not only chart region, contributes to this loss. Longer outputs also fail qualitatively, as models copy earlier series, invent regular grids, and emit points inside regions that are verifiably empty. Splitting charts into tiles raises recall from 48% to 67%, yet precision decays again within tiles, indicating that accuracy depends largely on how much the model has generated rather than how much of the image it must cover. Because these errors pass schema validation, they are silent in downstream pipelines.",
    "batch": "2026-11-27",
    "analysis": [
-    "把密集散点图数字化，模型要对着一张图连续写出几百个坐标，每个坐标都能回到图上核对。这让一个平时难测的问题变得可测：写到后面，模型是否还在看图。论文用 175 张生物医学论文里的真实图和 300 张真值完整的合成图测了 GPT-5.6 Luna、Claude Haiku 4.5、Gemma 4 31B、Qwen3.8 Flash，和一个在 22,285 张图表上用 [[lora|QLoRA]] 微调的 Gemma 4 31B。答案是否定的：**输出越靠后，点越不准，而这些错误的 YAML 格式完全合法，schema 校验拦不住。**",
-    "指标是点精度：输出的点在归一化距离 0.02 以内有真实标记的比例。按输出顺序把每张图的点切成四段，真实散点图上最后一段比第一段低 10–22 个百分点，例如 Qwen3.8 Flash 从 50.3% 跌到 27.9%。要排除两个混淆。一是真实标注只记了部分点：把标注随机分两半，一半当完美预测去对另一半评分，单靠标注稀疏会降 4.3 个点，模型多降 5–14 个点；真值完整的合成图上仍降 4.9–9.5 个点。二是模型从左往右写，后写的点也是图右侧的点。让 GPT-5.6 Luna 改为从右往左写：左半边挪到后面写时精度从 60.9% 降到 58.2%，右半边挪到前面写时从 48.5% 升到 51.7%，超出标注稀疏的左右差从 5.1 个点变成不显著的 0.8 个点。也就是说，==输出位置==本身在拉低精度。",
-    "输出还会突然==崩塌==：模型不再看图，转而写出复制的系列、等间距网格或等差数列。基线提示下，Qwen3.8 Flash 有 71.4% 的散点输出被检出崩塌，微调模型是 62.6%。只在提示里加一句「图里至少有 N 个点」，GPT-5.6 Luna 写进合成图里刻意留空区域的点就从 9 个变成 651 个。让微调模型把图切成 4×3 块分别抽取，召回从 48.0% 升到 66.6%，但每次调用内部，精度从前 50 个点的 42.5% 跌到第 100–199 个点的 24.0%，78 个全白小块里有 49 块被写了点。精度跟着已经写了多少走，不跟着要读的图有多大。",
-    "保留意见：输出顺序的因果证据只来自 GPT-5.6 Luna，其他模型不遵守反向指令；分块只在微调模型上做，它用自己的提示和 8k 输出上限；真实图只有生物医学，代码和合成基准要发表后才放出。对做图表、表格抽取流水线的人：提示里别要求最少点数；分块补召回、补不了精度；两次抽取求交集能把精度提高 5–10 个点，但会丢召回。"
+    "把密集散点图数字化，模型要对着一张图连续写出几百个坐标，每个都能回到图上核对，于是能测：图一直在上下文里，写到后面模型还看不看它。论文测了四个零样本模型 GPT-5.6 Luna、Claude Haiku 4.5、Gemma 4 31B、Qwen3.8 Flash，和一个在 22,285 张生物医学图表上用 [[lora|QLoRA]] 微调的 Gemma 4 31B。数据是 175 张 PubMed Central 论文里的真实图（标注只记了部分点）和 300 张每个点都有记录的合成图，其中 60 张散点图刻意留了一块空矩形。答案是否定的：**输出越靠后，点越不准，而这些错误的 YAML 格式完全合法，schema 校验拦不住。**",
+    "==点精度==是输出的点里，归一化距离 0.02 以内有真实标记的比例。按输出顺序把每张图的点切成四段，真实散点图上最后一段比第一段低 10–22 个百分点，例如 Qwen3.8 Flash 从 50.3% 跌到 27.9%。后面的点也可能只是落在标注稀疏处而被判错：作者把标注随机分两半，一半当完美预测去对另一半评分，单靠稀疏会降 4.3 个点，模型多降 5–14 个点；真值完整的合成图上仍降 4.9–9.5 个点。微调也挡不住：前 50 个点上微调模型和 GPT-5.6 Luna 没有显著差别，到第 100–199 个点就低了 16.7 个点。",
+    "还有一个混淆：模型从左往右写，后写的点也是图右侧的点，而右侧本来可能更难读。作者让 GPT-5.6 Luna 改为从右往左写（其他模型多不照做）。如果只是右侧难，右侧先写也该偏低；如果==输出位置==有影响，哪侧后写哪侧掉。结果左半边挪到后面写，精度从 60.9% 降到 58.2%；右半边挪到前面写，从 48.5% 升到 51.7%；超出标注稀疏的左右差从 5.1 个点变成不显著的 0.8 个点。也就是说，右侧难读和后写变差是两个大小相近的效应，倒序时正好抵消。",
+    "输出还会突然==崩塌==：模型不再看图，转而写重复块、复制的系列、等间距网格或等差数列。例如微调模型的一张真实散点图上，崩塌前的点贴着数据，崩塌后的点排成等间距网格铺满图的右侧，和标记在哪无关。基线提示下，Qwen3.8 Flash 有 71.4% 的散点输出被检出崩塌，微调模型是 62.6%。提示里加一句「图里至少有 N 个点」，输出变长，崩塌也变多，GPT-5.6 Luna 写进空矩形的点从 9 个变成 651 个。微调模型的注意力也对得上：24 张崩塌的合成图按起点对齐，在含起点的 50 点区间里，崩塌的点比之前的点对图像的注意力低 5.8 个百分点、对已生成文字高 7.3 个百分点。但在同一输出位置上，注意力和单个点对不对没有稳定关系。",
+    "那么把图切小、每次少写些呢？作者让微调模型把绘图区切成 4×3 块，每次只留一块、其余涂白，召回（真实点里被抽到的比例）从 48.0% 升到 66.6%，整体精度没有显著变化；每次调用内部，精度仍从前 50 个点的 42.5% 跌到第 100–199 个点的 24.0%，78 个全白小块里有 49 块被写了点。**精度跟着已经写了多少走，不跟着要读的图有多大。**事后过滤只能补一部分：两次抽取求交集，只留两次都写了的点，精度提高 5.5–10.3 个点，召回降 3.5–14.1 个点；用崩塌检测器截掉起点后的点，能清掉 Qwen3.8 Flash 写进空区的点的 93%，对 GPT-5.6 Luna 只有 27%。",
+    "保留意见：输出顺序的因果证据只来自 GPT-5.6 Luna，作者也承认改顺序可能同时改变了写哪些点、写多少。分块和注意力分析只在微调模型上做，它用自己的提示和 8k 输出上限；我怀疑崩塌率只有 10.4% 的 GPT-5.6 Luna 分块后表现会不同，论文没测。真实图只有生物医学，代码和合成基准要发表后才放出。对做图表、表格抽取流水线的人：提示里别要求最少点数；分块补召回、补不了精度；交集过滤要拿召回换。作者认为根本的修法在训练或解码上，比如用模型自己生成的前缀训练来缓解[[exposure-bias|曝光偏差]]，或让解码全程都能看到图像。"
    ],
    "star_reasons": [
     "五个模型、真实图加真值完整的合成图，逐点核对长输出是否仍贴着图像",
@@ -204,7 +73,8 @@
     {
      "src": "https://arxiv.org/html/2611.35166v1/fig_collapse_example.png",
      "ref": "Figure 2",
-     "caption_zh": "微调模型在一张真实散点图上的==崩塌==：蓝圈是崩塌前的点，贴着数据；橙叉从崩塌起点开始，排成一张等间距网格铺满图的右侧，和真实标记的位置无关。"
+     "caption_zh": "微调模型在一张真实散点图上的==崩塌==：蓝圈是崩塌前的点，贴着数据；橙叉从崩塌起点开始，排成一张等间距网格铺满图的右侧，和真实标记的位置无关。",
+     "after": 4
     },
     {
      "src": "https://arxiv.org/html/2611.35166v1/fig_attention_onset.svg",
@@ -234,6 +104,25 @@
    "summary_zh": "748M 参数的多语言视觉文档检索模型，八个基准平均 nDCG 0.721，单张 H200 每秒编码约 35 页。",
    "abstract_zh": "我们提出 granite-embedding-748m-vision-r2，这是一个 748M 参数的多语言 embedding 模型，使视觉文档检索在企业规模下切实可行。它无需 OCR 或版面分析，直接用文本 query 检索页面图像，一次前向计算即可同时产出用于快速搜索的单向量 embedding 和用于精确 late interaction 的紧凑多向量 embedding。在八个视觉文档检索基准上，它的平均 nDCG 为 0.721，在单张 NVIDIA H200 GPU 上每秒编码约 35 页，**比评测中全部 20 个对比模型都快**，位于速度与质量的 Pareto 前沿。评测中唯一检索质量更高且参数量小于 1B 的模型，速度只有它的一半，每页存储约 1,500 个向量，而我们的模型约为 600 个。该模型在多语言文本检索上与纯文本的 granite-embedding-311m-multilingual-r2 相当，还能查询用后者构建的现有文本索引，使==视觉检索==能够补充已有的文本集合。模型的训练数据经过 IBM 数据治理流程审核，以 Apache 2.0 许可证发布。",
    "abstract_en": "We introduce granite-embedding-748m-vision-r2, a 748M-parameter multilingual embedding model that makes visual document retrieval practical at enterprise scale. It retrieves page images directly from text queries without OCR or layout analysis, producing both single-vector embeddings for fast search and compact multi-vector embeddings for accurate late interaction in one forward pass. Across eight visual document retrieval benchmarks, it averages 0.721 nDCG while encoding about 35 pages per second on one NVIDIA H200 GPU- faster than all 20 comparison models in our evaluation, placing it on the speed-quality Pareto front. The only evaluated model under 1B parameters with higher retrieval quality runs at half its speed and stores roughly 1,500 vectors per page, compared with about 600 for ours. The model also matches the text-only granite-embedding-311m-multilingual-r2 on multilingual text retrieval and can query existing text indexes built with it, allowing visual retrieval to complement established text collections. Trained on data reviewed through IBM's data governance process, it is released under the Apache 2.0 license.",
+   "batch": "2026-11-27"
+  },
+  {
+   "id": "2611.35551",
+   "title": "Four Tokens to Find Waldo: Steering Deterministic Visual Search in Frozen VLMs",
+   "title_zh": "四个 Token 找到 Waldo：在冻结 VLM 中引导确定性视觉搜索",
+   "affiliation": "",
+   "primary_cat": "cs.CV",
+   "direction": "B",
+   "star": false,
+   "score": 0.58,
+   "links": {
+    "abs": "https://arxiv.org/abs/2611.35551",
+    "pdf": "https://arxiv.org/pdf/2611.35551",
+    "code": null
+   },
+   "summary_zh": "把多轮裁剪放大式主动视觉搜索压缩为单轮，无需全骨干强化学习即可在冻结 VLM 上做细粒度视觉推理。",
+   "abstract_zh": "面对“Waldo 在哪里？”这类细粒度视觉推理任务，近期的 Vision-Language Model（VLM）采用主动视觉搜索，以多轮方式动态检查图像。现有方法把搜索执行为跨多轮的“裁剪并放大”动作与推理的串行链，轨迹开放式、不确定，需要代价高昂的全骨干强化学习（RL），延迟也高。事实上，现代 VLM 已能在单轮内对全局场景进行推理并定位感兴趣区域，因此可以对各个区域独立分析局部细节，而不必逐步探索。基于这一观察，我们把开放式搜索压缩为==确定性的三轮轨迹==：VLM 先根据全局视图提出搜索策略和所有候选裁剪区域，再并行检查每个放大后的图块得到局部发现，最后汇总成最终答案。充分利用 VLM 自身的能力，我们只需通过监督微调学习**少至四个前缀 token**，并保持模型完全冻结，即可引导这一搜索。在五个具有挑战性的细粒度基准上，我们的方法始终优于多轮 RL 方法和前沿闭源模型，在 WaldoBench 上超过 Claude Opus 4.8 达 15.3%，把提出的裁剪区域作为即插即用的视觉前端迁移时，可将 Gemini 3.1 Pro 提升最多 50.4%。",
+   "abstract_en": "To tackle fine-grained visual reasoning, such as the classic \"Where is Waldo?\", recent Vision-Language Models (VLMs) adopt active visual search, which dynamically examines images in a multi-turn paradigm. Existing methods execute the search as a sequential chain of crop-and-zoom actions and reasoning across turns, resulting in an open-ended trajectory that requires costly full-backbone reinforcement learning (RL) and incurs high latency. In fact, modern VLMs can already reason over the global scene and locate regions of interest in a single turn, allowing them to be analyzed independently for fine local details rather than through step-by-step exploration. Building on this insight, we collapse open-ended search into a deterministic three-turn trajectory: the VLM first proposes a search policy and all candidate crops from the global view, next inspects each zoomed-in patch in parallel to produce local findings, and then aggregates them into a final answer. Fully leveraging the VLM's own capabilities, we can steer this search simply by learning as few as four prefix tokens via supervised fine-tuning while keeping the model completely frozen. Across five challenging fine-grained benchmarks, our method consistently outperforms both multi-turn RL methods and frontier proprietary models, surpassing Claude Opus 4.8 by 15.3% on WaldoBench and boosting Gemini 3.1 Pro by up to 50.4% when transferring proposed crops as a plug-and-play visual front-end.",
    "batch": "2026-11-27"
   },
   {
@@ -291,6 +180,25 @@
    "summary_zh": "Root agent 先浏览全局并分派子任务，Subagent 用 CLIP 相似度检索帧并作答。",
    "abstract_zh": "我们提出 VideoDispatch，一个用于 agentic 长视频理解的多智能体流水线。VideoDispatch 包含两部分：Root 智能体和 Subagent。Root 智能体先通过低分辨率帧浏览整段视频，并为看到的帧写笔记，同时决定保留哪些帧来支撑最终答案。随后它派发若干带有不同子任务的 Subagent，每个子任务是告诉 Subagent 要找什么的自然语言指令。Subagent 先用 CLIP embedding 相似度找出与其指令最匹配的帧，查看这些帧后决定是再次搜索、查看更多帧，还是回答子任务。回答之后，它把答案连同支撑帧一起返回给 Root 智能体。最后，Root 智能体结合自己的笔记和浏览时保留的帧，以及 Subagent 的答案和支撑帧来回答问题。在三个长视频基准上，所有方法使用相同的骨干，==VideoDispatch== 与最强的视频智能体相当，而使用的 token 更少。在相同的 token 预算下，它在 LVBench 和 LongVideoBench long 上也优于均匀帧采样。",
    "abstract_en": "We present VideoDispatch, a multi-agent pipeline for agentic long video understanding. VideoDispatch contains two parts: a Root agent and Subagents. The Root agent first takes a glance at the whole video by seeing low-resolution frames and writes notes about those seen frames. The Root agent also decides which frames to keep for supporting the final answer. It then dispatches several Subagents with different subtasks. Each subtask is a natural-language instruction that tells the Subagent what to find. The Subagent first uses CLIP embedding similarity to find the frames that best match its instruction. It views these frames and decides whether to search again, view more frames, or answer the subtask. Once it answers, it returns the answer to the Root agent together with the supporting frames. Finally, the Root agent answers the question using its own notes and kept frames from the glance, together with the Subagents' answers and supporting frames. On three long-video benchmarks with the same backbone for all methods, VideoDispatch matches the strongest video agents while using fewer tokens. At an equal token budget, it also outperforms uniform frame sampling on LVBench and LongVideoBench long.",
+   "batch": "2026-11-27"
+  },
+  {
+   "id": "2611.35456",
+   "title": "Memryoshka: Adaptive-Fidelity Video Memory for Streaming VLMs",
+   "title_zh": "Memryoshka：面向流式 VLM 的自适应保真度视频记忆",
+   "affiliation": "",
+   "primary_cat": "cs.CV",
+   "direction": "C",
+   "star": false,
+   "score": 0.56,
+   "links": {
+    "abs": "https://arxiv.org/abs/2611.35456",
+    "pdf": "https://arxiv.org/pdf/2611.35456",
+    "code": null
+   },
+   "summary_zh": "把视觉 token 存为嵌套比特流，在固定内存预算下联合分配帧、token 与精度，无需训练。",
+   "abstract_zh": "现有的流式 VLM 记忆系统通过选择、合并或丢弃视觉证据来管理有限的存储，往往以固定精度保留表示。我们观察到，视觉 token 沿特征维度高度可压缩，对下游准确率影响很小。这揭示了一个关键权衡：在固定的记忆预算下，以较低保真度保留更广的时间覆盖，可能优于以高精度保留较少的观测。我们提出 Memryoshka，一种免训练的==自适应保真度记忆==，在帧、token 和精度之间联合分配存储。视觉 token 以嵌套比特流存储，更长的前缀可恢复越来越精细的细节。由共享的“每比特价格”决定保留哪些证据以及保留多高精度，使已存储的编码可以逐步截短，而无需重新访问过去的帧。在长视频和流式基准上，在相同的 prefill 上下文预算下，Memryoshka 与不设上限的全精度记忆的平均准确率相当，**仅用 7.2 MB 存储，比存储一小时全精度视觉 token 少约 1,000 倍**。它相比现有视觉记忆基线有大幅提升。这些结果表明，联合调整时间覆盖与表示保真度对高效的长期视觉记忆十分重要。",
+   "abstract_en": "Existing streaming VLM memory systems manage limited storage by selecting, merging, or discarding visual evidence, often retaining representations at fixed precision. We observe that visual tokens are highly compressible along their feature dimension with little loss in downstream accuracy. This reveals a key trade-off: under a fixed memory budget, preserving broader temporal coverage at lower fidelity may be preferable to retaining fewer observations at high precision. We introduce Memryoshka, a training-free adaptive-fidelity memory that jointly allocates storage across frames, tokens, and precision. Visual tokens are stored as nested bitstreams, where longer prefixes recover increasingly finer detail. A shared price per bit determines which evidence to retain and at what precision, allowing stored codes to be progressively shortened without revisiting past frames. Across long-video and streaming benchmarks, Memryoshka matches the average accuracy of an uncapped full-precision memory under the same prefill context budget, using just 7.2 MB of storage, roughly 1,000 times less than storing one hour of full-precision visual tokens. It substantially improves performance over existing visual-memory baselines. These results highlight the importance of jointly adapting temporal coverage and representation fidelity for efficient long-term visual memory.",
    "batch": "2026-11-27"
   },
   {
