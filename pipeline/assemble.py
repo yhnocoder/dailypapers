@@ -3,7 +3,7 @@
   python3 pipeline/assemble.py topics/<topic>.json <key> WORK
 
 `key` is the issue's last batch date. WORK holds (produced by the issue run):
-  selection.json      pipeline/select.py: batches, shown / others ids
+  selection.json      pipeline/select.py: batches, shown / others ids, `must` (papers put in by hand)
   abstracts.json      [{id, abstract_zh}] for the shown papers (prompts/abstract.md)
   star/<id>.out.json  full-read write-ups for ⭐ papers (prompts/writing.md)
   overview.json       {"guide": [...]}                     (optional)
@@ -114,10 +114,14 @@ def main(topic_path, key, work):
             r["direction"] = p["tags"][tid]["direction"]
         return r
 
+    must = sel.get("must", {})
     papers, new_terms, warn = [], [], []
     for pid in sel["shown"]:
         s = stars.get(pid)
-        rec = record(pool[pid], tid, s, abstracts.get(pid, ""), heat.get(pid), translations.get(pid, {}))
+        rec = record(pool[pid], tid, s, abstracts.get(pid, ""), heat.get(pid), translations.get(pid, {}),
+                     tag=must.get(pid))
+        if pid in must:  # chosen by the editor, as a boost is (boost.py)
+            rec["boosted"] = "star" if s else "shown"
         if s:
             new_terms += s.get("glossary_new", [])
         if not rec["abstract_zh"]:

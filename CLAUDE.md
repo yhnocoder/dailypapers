@@ -66,6 +66,15 @@ arXiv 不公布的日子（感恩节等）列在 `topics/_ingest.json` 的 `no_a
 7. **组装**：`python3 pipeline/assemble.py topics/<topic>.json <key> WORK`。更新 `site/data/<topic>/<key>.json`、`site/data/topics.json`（`dates`、`issues`）、`site/data/glossary.json`。
 8. **本地检查**：`cd site && python3 -m http.server 8766`，用 Playwright 在 1280 和 400 宽度下打开 `index.html#<topic>-<key>`，确认没有 pageerror、`scrollWidth` 等于视口宽度、每个 `.term` 都能对应到术语表、导读里的论文链接都能跳到对应论文。
 
+## 回顾刊
+
+给过去某一天补出一期，为的是当天的某篇（或某几篇）重要论文。不走定时任务，由读者点名论文后手工做；`issue_plan.py` 和 `ingest.py plan` 都不会列出这些旧批次。
+
+1. **批次**：论文 v1 的提交时间落在哪个批次的窗口里就是哪个批次（14:00 ET 之后提交的算下一个批次）。
+2. **入库**：按「入库流程」第 2–5 步做这个批次（`fetch` 对旧批次只取当时的 HF Daily 和 HN），不做热度快照和热点榜。分支 `daily/ingest/<batch>`，PR 标题注明「回顾」。
+3. **出刊**：按「出刊流程」第 2–8 步，`select.py` 加 `--must <id>` 把点名的论文放进入选（它没有本主题的标签时写 `--must <id>:<方向代码>`）。点名的论文是 ⭐，和保送的 ⭐ 一样不按「宁缺毋滥」否决，论文的问题照实写进精读；本期其余论文的 ⭐ 照常按标准选。头条是点名的论文（多篇时取分数最高的）。
+4. 页面上旧期不显示「今日热点」（榜单和这一期相差超过 7 天）。
+
 ## 保送任务
 
 每天跑一次，把两类请求合在一起处理：先做「热点流程」第 1 步拿到榜单的保送计划，再做「Boost 流程」第 1 步收集读者的请求。两边都没有请求就结束（榜单文件有变化时只提交榜单）。
