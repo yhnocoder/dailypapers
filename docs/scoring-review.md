@@ -10,21 +10,21 @@
 - **回顾批次拿到的是论文的最新版本**。回顾入库时 arXiv 返回的是当前的标题、摘要和 comment，不是 v1。2601.19092 的 comment 已经写着「Accepted to ASPLOS 2027」，标题也是改过的 TIRx。所以回顾批次的分数可能高于当天日常入库会打出的分数，标题改过的论文（2601.19092、2604.17172）尤其要注意。其他例子：2602.15515 的「Accepted at ICML 2026 (Oral presentation)」、2602.06036 的 ICML camera-ready、2026-03-16 HorizonMath 的「ICML AI4Math Best Paper Award」。不过录用信息没有被系统地用来加分，所以把回顾批次的分数当作日常运行的上限即可。
 - **热度快照从 2026-11-26 才开始存**。在这之前就涨完的论文，热点榜上看不到它们的新增。
 
-## 汇总（截至 2026-12-01，已分析 20 个批次、30 篇）
+## 汇总（截至 2026-12-01，已分析 23 个批次、33 篇）
 
 | | 篇数 | 论文 |
 |---|---|---|
-| 回顾刊点名 | 22 | Scientific Taste 2603.14473、Attention Residuals 2603.15031、Mamba-3 2603.15569、RPU 2602.18568、GLM-5 2602.15763、Empty Shelves 2602.14080、Obfuscation Atlas 2602.15515、DualPath 2602.21548、IndexCache 2603.12201、Step 3.5 Flash 2602.10604、Spike & Sink 2603.05498、DFlash 2602.06036、Hot Mess 2601.23045、Quartet II 2601.22813、GDPO 2601.05242、Engram 2601.07372、TIRx 2601.19092、Embedding 缩放 2601.21204、Joules 2601.22076、Kimi K3 2607.24653、2608.09867、BDH-CQ 2608.09888 |
+| 回顾刊点名 | 25 | dLLM 2602.22661、CUDA Agent 2602.24286、DataFlex 2603.26164、Scientific Taste 2603.14473、Attention Residuals 2603.15031、Mamba-3 2603.15569、RPU 2602.18568、GLM-5 2602.15763、Empty Shelves 2602.14080、Obfuscation Atlas 2602.15515、DualPath 2602.21548、IndexCache 2603.12201、Step 3.5 Flash 2602.10604、Spike & Sink 2603.05498、DFlash 2602.06036、Hot Mess 2601.23045、Quartet II 2601.22813、GDPO 2601.05242、Engram 2601.07372、TIRx 2601.19092、Embedding 缩放 2601.21204、Joules 2601.22076、Kimi K3 2607.24653、2608.09867、BDH-CQ 2608.09888 |
 | 读者 boost | 1 | Copilot 行内编辑 2611.33314 |
 | 热点保送 | 7 | Stable GDN-2 2611.34051、FP64 2609.37693、Solve Vision with Code 2611.34813、ProxyGenBench 2611.34457、StateWeaver 2611.34290、Boundary-Aware 2611.32238、Motion Mamba 2.0 2611.29897 |
 | 打分正确（≥0.75 且提名 ⭐） | 8 | Kimi K3（0.95）、Attention Residuals（0.86）、Mamba-3（0.78）、GLM-5（0.90）、DualPath（0.78）、Engram（0.86）、Step 3.5 Flash（0.82）、Joules（0.78） |
-| 进了前 N，但没有 ⭐ 提名 | 9 | Obfuscation Atlas（0.70，第 3）、IndexCache（0.68，第 2）、Empty Shelves（0.66，第 8）、DFlash（0.72，第 1）、Hot Mess（0.66，第 2）、Embedding 缩放（0.74，第 3）、GDPO（0.62，第 7）、TIRx（0.66，第 4）、Copilot（0.65，第 4） |
+| 进了前 N，但没有 ⭐ 提名 | 11 | CUDA Agent（0.66，第 2）、dLLM（0.62，第 5）、Obfuscation Atlas（0.70，第 3）、IndexCache（0.68，第 2）、Empty Shelves（0.66，第 8）、DFlash（0.72，第 1）、Hot Mess（0.66，第 2）、Embedding 缩放（0.74，第 3）、GDPO（0.62，第 7）、TIRx（0.66，第 4）、Copilot（0.65，第 4） |
 | 落在切线上、靠同分顺序才进 | 2 | 2608.09867（0.60）、Spike & Sink（0.62，9 篇同分里第 1） |
-| 低于切线 | 9 | Scientific Taste（0.55，第 46）、RPU（0.47，第 23）、Quartet II（0.50，第 19，打标签异常）、BDH-CQ、Stable GDN-2、Solve Vision with Code、ProxyGenBench、StateWeaver、Boundary-Aware |
+| 低于切线 | 10 | DataFlex（0.55，第 23）、Scientific Taste（0.55，第 46）、RPU（0.47，第 23）、Quartet II（0.50，第 19，打标签异常）、BDH-CQ、Stable GDN-2、Solve Vision with Code、ProxyGenBench、StateWeaver、Boundary-Aware |
 | 低于 `min_score`（未收录） | 1 | Motion Mamba 2.0（0.40） |
 | 全部入选（相关篇数少于上限） | 1 | FP64（0.48，9 篇全入选） |
 
-30 篇里，按**现行规则**算打分本身有问题的不多：ProxyGenBench、StateWeaver、Boundary-Aware、FP64、Stable GDN-2、GDPO、BDH-CQ 都是摘要里没写出评分表要的证据，按规则就是这个分。问题集中在三处：评分表缺某些价值维度；摘要之外的信号（出处、热度、后续采用）在打标签时看不到；出刊和热点榜的机制。
+33 篇里，按**现行规则**算打分本身有问题的不多：ProxyGenBench、StateWeaver、Boundary-Aware、FP64、Stable GDN-2、GDPO、BDH-CQ 都是摘要里没写出评分表要的证据，按规则就是这个分。问题集中在三处：评分表缺某些价值维度；摘要之外的信号（出处、热度、后续采用）在打标签时看不到；出刊和热点榜的机制。
 
 ### 原因（一篇可能有多个）
 
@@ -39,12 +39,15 @@
 9. **单个打标签 agent 整批给同一个分，入库时没有检查**（Quartet II）。2026-01-30 的子批次 b7 的 17 个标签全是 0.50，Quartet II 按评分表应在 0.55–0.62（我推测，参照同类的 ARCQuant 在 01-12 拿 0.58），掉到 0.50 后在 12 篇同分里排第 19。12 个论文池、140 个子批次里只出现过这一次，但 `build` 不检查分数分布。
 10. **分析类方向（LLM 的 H、I、J）的分数和摘要证据关系不大**（Empty Shelves、Hot Mess、Spike & Sink、Obfuscation Atlas）。15 个现行规则池子里这三个方向共 789 篇，≥0.70 只有 4 篇，I 方向 333 篇只有 1 篇。Empty Shelves 写了 13 个模型（含 GPT-5、Gemini-3）、数字和明确推翻通行解释的结论，仍是 0.66；Obfuscation Atlas 没有模型和数字，却到 0.70（我推测是 comment 里「Accepted at ICML 2026 (Oral presentation)」和结论一起抬的分）。0.70–0.84 一档写着「a careful analysis whose conclusion is not what people assume」，但没有一篇只靠这一条进去，我推测分析类论文被 0.55–0.69 一档的「A sound method or benchmark」锚住了。
 11. **AI Infra 的 F 方向（硬件与体系结构）没有通往高分的档**（RPU）。评分表把「Simulator-only」放在 0.20–0.44，权重项全是软件系统的证据（GPU 型号、vLLM 类基线、生产部署、开源）。19 个现行规则池子里 F 方向 72 个标签最高 0.60、众数 0.50，分数和摘要证据关系不大：有 H100 对照、405B 模型的 RPU（HPCA 2026）0.47，没有实验的 Fair and Square 0.50。
+12. **框架 / 工具库类论文在评分表和 ⭐ 标准里都没有对应的价值维度**（dLLM、DataFlex）。评分表按证据计分，框架的价值在被采用，摘要里只能写成「unified」「open-source」。24 个池子里主要贡献是软件的 llm 论文 13 篇，分数 0.45–0.62，中位数 0.50。⭐ 标准的三条里框架按设计只满足「开源」一条。只看摘要分不出哪个框架以后会被广泛使用，这一类主要靠读者 boost 和 `--must`。跨主题的 CUDA Agent 是相近的情况：两个主题都打了标签，但每个主题只按自己的维度计分（ai-infra 0.66，llm 0.55）。
 
 ### 建议
 
 改 `prompts/scope/*.md` 或 `prompts/classify.md` 的建议，要读者同意后才做，并升级 `rules_version`。每条都在已分析的批次里做过误伤检查，细节见各篇。
 
 **已采纳（2026-12-01，读者同意）**：S1–S5 和 P2、P3。`rules_version` 升级为 llm v5、ai-infra v6、vlm / diffusion / embodied v5、search-rec v7（`classify.md` 对所有主题生效）。这之前入库的批次（包括 1 月的 5 个回顾批次）是旧规则打的分，复盘时照旧规则分析；之后入库的批次要检查这几条有没有按预期生效、有没有放进误报。S6 和 P1、P4–P6 暂不做。P7 随后也采纳了（`ingest.py build` 遇到这种子批次直接报错，要求补跑），P8 暂不做。
+
+出刊机制另有两个现象，暂不改：方向配额最多占一半名额（LLM 是 7 个），llm 常有 9–10 个方向，24 个池子里 23 个出现过某方向一篇都没入选（共 52 次，DataFlex 是 2026-03-27 唯一的 B 方向论文）；回顾批次的 HF / HN 补充论文平均每期占 3 个名额，2026-03-27 占了 9 个。放开配额要换进 52 篇低分论文，补充论文限 5 篇也救不回 DataFlex。
 
 P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息（2026-01-30 的 llm 相关 158 篇里 40 篇有），用会议做次级信号会让回顾批次和日常批次不一致。录用信息在回顾批次里没有被系统地用来加分（21 篇 Oral / Spotlight 的中位数只有 0.55），但个别论文可能被抬了分（Obfuscation Atlas），所以回顾批次的分数应看作日常运行的上限；用「有代码」做次级信号会把没有代码的分析论文往后推（Spike & Sink 会从同分第 1 降到第 4 或第 5）。
 
@@ -69,8 +72,9 @@ P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息�
 | P6（可选） | `hot.py`：score < 0.55 的热点论文只保送成 `shown`，不给 ⭐ | FP64 这类范围边缘的热门论文 |
 | S7（可选） | AI Infra：无损、对最强同类方法 2 倍以上端到端提升、多个当前模型、有代码的推理算法，0.72–0.80 | DFlash；15 个池子只放进本篇，但依赖作者自己的「最强方法」说法，和「没写的算没有」冲突 |
 | S8（可选） | AI Infra 的 F 方向：仿真结果点名了对照的当前 GPU / 加速器、有匹配约束（iso-TDP / 面积 / 成本）、用 ≥7B 的当前 LLM、有数字，0.55–0.65 | RPU 进前 15；19 个池子命中 2 篇，另一篇名次不变 |
-| P7 | `ingest.py build`：某个子批次 ≥8 个标签且不同分数 ≤2，或单个分数占 ≥60% 时 WARNING，补跑这一批 | 原因 9；17 个池子 199 个子批次只命中 2026-01-30 b7 |
-| P8（可选） | `classify.md`：summary_zh 有结论的写结论和关键数字，不只写做了什么 | summary_zh 漏写结论或数字已出现 8 次（2608.09867、2611.34813、Hot Mess、DFlash、IndexCache、Obfuscation Atlas、Scientific Taste、Mamba-3）；是否影响打分没有数据 |
+| S9（可选） | LLM：开源训练 / 推理框架，写明发布、统一一个活跃子领域的主要方法或整条流程、跑在具名的当前开源模型上，0.64–0.70 | dLLM 从第 5 升到第 2–4（本来就入选）；24 个池子 13 篇框架论文只放进本篇；救不回 DataFlex（没写开源） |
+| P7 | `ingest.py build`：某个子批次 ≥8 个标签且不同分数 ≤2，或单个分数占 ≥60% 时 WARNING，补跑这一批 | 原因 9；20 个池子 224 个子批次只命中 2026-01-30 b7 |
+| P8（可选） | `classify.md`：summary_zh 有结论的写结论和关键数字，不只写做了什么 | summary_zh 漏写结论或数字已出现 10 次（CUDA Agent、DataFlex、2608.09867、2611.34813、Hot Mess、DFlash、IndexCache、Obfuscation Atlas、Scientific Taste、Mamba-3）；是否影响打分没有数据 |
 
 即使都不改，GDPO 这类摘要笼统、价值靠后续采用证明的论文，入库时也救不回来，只能靠热点保送、读者 boost 和回顾刊的 `--must`。
 
@@ -221,6 +225,31 @@ P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息�
   - 不建议在回顾入库时去掉 comment 里的录用信息。全部 Oral / Spotlight 论文的分数并没有系统地偏高，去掉它对排序影响有限，而 comment 里同时有代码链接和页数，按句删除容易误删。
   - summary_zh 没写「足够高的 KL 正则和检测器惩罚能得到诚实策略」，是第 6 次看到 summary_zh 漏掉论文最强的一点（本次复盘的第 2 次），支持 P8。
 
+### 2602.22661 dLLM: Simple Diffusion Language Modeling（批次 2026-02-26）——进了前 15（第 5，C 方向第一），但评分表和 ⭐ 标准都没有给开源框架 / 工具库的一档，0.62 是规则的正确执行
+
+- **标签**：C（架构），score 0.62，`star_candidate` false。只有 llm 一个标签（没有 ai-infra，也没有 diffusion：diffusion 的 scope 只收视觉生成）。cats 为 cs.CL（主）、cs.AI、cs.LG；comment 是「Code available at: https://github.com/ZHZisZZ/dllm」，`code` 字段也是这个链接；`affiliation` 为空。comment 里没有录用信息；回顾入库拿到的是最新版本的元数据，v1 的标题和摘要我没有核对（不联网）。summary_zh 是「开源统一框架，标准化扩散语言模型的常用组件以便复现和扩展。」。
+- **排名**：llm 标签 96 篇，相关 77 篇，本篇第 5。0.62 有 3 篇并列（第 4–6 名：2602.22724 AgentSentry、本篇、2602.22538 RAIN-Merging），本篇在中间。切线（按分数第 15 名）0.58，0.58 有 6 篇（第 11–16 名），最后一篇（HF 补充的 2602.20273）落选。按 `select.py` 的方向配额，前 7 个名额给 J、B、C、E、F、H、G 各自最高的一篇，C 的名额就是本篇，所以它在两种算法下都在前 15 里。本批 llm 各方向最高分：J 0.72、B 0.63、C 0.62、E 0.62、F 0.60、H 0.60、G 0.58、I 0.56、A 0.55、D 0.48。整批 0 篇 `star_candidate`，0.70 以上只有 1 篇（2602.23329 LLM Novice Uplift，J，0.72），不同分数 17 个。问题不在进不进前 15，在于离 `star_candidate` 的 0.75 差 0.13。
+- **热度**：`src` 只有 `arxiv`；四份热度快照（11-26、11-27、11-29、11-30）里都没有它。历史批次排序只按分数。
+- **诊断**：
+  - 摘要里没有一个数字。能对上权重项的只有两条：「released weights/data/code」（「an open-source framework」「We also release the checkpoints of these small DLMs」，comment 有代码链接）和「clear, reusable recipes」（「minimal, reproducible recipes for building small DLMs from scratch with accessible compute, including converting any BERT-style encoder or autoregressive LM into a DLM」）。「scale and rigour」没有：支持的大模型只写了名字（「reproduce, finetune, deploy, and evaluate open-source large DLMs such as LLaDA and Dream」），没有写规模和任何结果；自己训的模型是「small DLMs」，正好对上 0.45–0.54 一档的「small models only」。「findings that change common beliefs」也没有，摘要没有结论。
+  - 照评分表对一遍：0.70–0.84 一档的 Typical paper 是「A reusable training or evaluation recipe shown on several current models at real size with strong baselines and released code or weights」。框架论文能满足「reusable」和「released code or weights」，但「shown on several current models at real size with strong baselines」需要实验和对照，框架论文的摘要通常没有要比的基线，也就没有「gains」。0.55–0.69 一档写的是「A sound method or benchmark」，框架既不是方法也不是 benchmark，agent 只能就近放进这一档。0.62 在这一档中间，是**规则的正确执行**。
+  - **评分表里没有框架 / 工具库这一类**。权重项和五档 Typical paper 写的都是方法、配方、分析、benchmark、技术报告；scope 的 FALSE 一句「pure systems/serving work with no model-side contribution (that is AI Infra)」又把偏系统的工作推给 AI Infra，而 AI Infra 的评分表看的是硬件、吞吐和主流系统基线，研究用的代码库在那里也拿不到分（本篇没有打 ai-infra 标签）。框架论文的价值在被多少人用、统一了多少方法、能不能直接换进现有流程，这些在摘要里最多写成「unified」「easy to customize」，按「evidence that is not stated … counts as absent」算不了分。
+  - 全部 24 个论文池里，主要贡献是一套软件（框架、库、工具包、平台）的 llm 论文我找到 13 篇：SciEvalKit 2512.22334（0.45）、MoCo 2601.21257（0.50）、LoRA 变体统一研究 2601.22708（0.55）、本篇（0.62）、MiroFlow 2602.22808（0.55）、RewardUQ 2602.24040（0.55）、GRADIEND 2602.23993（0.45）、SkillNet 2603.04448（0.50）、Judge Reliability Harness 2603.05399（0.56）、MUSE 2603.02482（0.50）、ALTK 2603.15473（0.45）、DataFlex 2603.26164（0.55）、MoEXViz 2611.35407（0.45）。分数在 0.45–0.62 之间，中位数 0.50，本篇是最高的一篇。作为参照，AI Infra 的 MOLT 2607.21653（HF 补充，07-27）同样是开源框架，拿到 0.72，因为摘要写了「from a 4B model to a 753B one」「2.40 times faster」「92% of a Megatron-based stack」，对上了 AI Infra 的规模和主流基线两项。
+  - ⭐ 标准同样没有给框架留路：前提是「the paper's main contribution addresses a core LLM question」，然后三条里要满足两条（大规模严谨证据；开源权重 / 数据 / 代码或大机构技术报告；改变常识的发现）。框架论文按设计只满足「开源代码」一条。所以即使分数到了 0.75，主会话照 ⭐ 标准读全文后多半也不会给它 ⭐。
+  - 重要性来自摘要之外。打标签的输入没有作者；池子里的 `authors` 是 Zhanhui Zhou、Lingjie Chen、Hanghang Tong、Dawn Song。我推测读者看重它是因为它后来成了扩散语言模型研究常用的代码库，依据是读者把它列为全年重要论文，以及我自己的背景知识（不是池子里的数据）。这属于原因 5。
+- **对比（同批次排在它前面或同分的）**：
+  - 2602.23329 LLM Novice Uplift on Dual-Use, In Silico Biology Tasks（J，0.72，第 1）：「novices with LLMs were 4.16 times more accurate than controls (95% CI [2.63, 6.87])」「up to 13 hours for the most involved tasks」，有对照组、置信区间和反直觉的结论（「standalone LLMs often exceeded LLM-assisted novices」），对上「careful analysis whose conclusion is not what people assume」。没有代码，靠证据拿分。
+  - 2602.22755 AuditBench（J，0.66，第 2）：「56 language models with implanted hidden behaviors」「We release our models, agent, and evaluation framework」。同样是给社区用的基础设施，但它是 benchmark，有规模（56 个模型、14 类行为），还有发现（「a tool-to-agent gap」）。比本篇高 0.04。
+  - 2602.23225 Why Diffusion Language Models Struggle with Truly Parallel (Non-Autoregressive) Decoding?（C，0.60，同方向）：同属扩散语言模型，有代码链接，提出一个诊断（「a mismatch between DLM objectives and the highly sequential structure of widely used training data」）和方法 NAP，但自称「proof-of-concept」，结果没有数字。和本篇只差 0.02，说明在没有数字的情况下，「框架 + 开源 + 权重」和「诊断 + 方法 + 代码」被放在了几乎同一个位置。
+  - 同分 0.62 的 2602.22538 RAIN-Merging（E）：comment「41 pages, ICLR 2026 Oral」，「four instruction-following benchmarks and nine reasoning & general capability benchmarks」「consistent across model scales and architectures」，没有代码。多榜单、多规模的方法论文和本篇同分。
+- **新规则（PR #82）下**：S1（攻击）、S3（线上 A/B）不适用；S2 要求「genuinely new architecture or reasoning paradigm … sets a new record … on a public, hard leaderboard」，本篇是框架、没有榜单，不命中；S5 只影响跨主题标签，扩散语言模型不在 diffusion 的范围里，不会多出标签。分数不变。P7：本池 9 个子批次，没有命中（≥8 个标签的子批次里，单个分数占比最高 0.21，不同分数最少 11 个；b8 只有 2 个标签，不检查）。本篇在 b3（池子第 243 篇），b3 的 19 个 llm 标签有 0.66 到 0.35 共 11 种分数，本篇是第 2 高。
+- **建议**：
+  1. （可选，记为 S8）在 LLM 的 0.70–0.84 一档之下单独写一句框架的分数：「An open-source training or inference framework for LLMs (not an evaluation harness, benchmark, agent application or visualization tool) whose release is stated in the abstract or comment, that unifies the main published methods or the whole training–inference–evaluation pipeline of an active LLM sub-area and runs named current open models: 0.64–0.70.」上限故意不到 0.75：框架的价值在采用，入库时看不到，⭐ 仍由主会话或 `--must` 决定。本篇会从 0.62 升到 0.64–0.70，排名从第 5 升到第 2–4，不会因此得到 ⭐ 提名。
+     - 误伤检查（2026-02-26、02-27、03-27、03-05、11-27、11-30 六个池子，llm 标签共 442 篇）：先用「摘要或 comment 写了开源 / GitHub / 代码发布」加「标题或摘要有 framework / library / toolkit / codebase / package / platform」筛出 58 篇（16、10、8、17、5、2），逐篇对条件：只有本篇四条全中。MiroFlow 是 agent 应用、没有点名模型，RewardUQ 和 Judge Reliability Harness 是评测框架，GRADIEND 是可解释性工具包，MUSE 是安全评测平台，MoEXViz 是可视化工具，都按第一条排除。DataFlex（03-27）没写开源，不命中。六个池子只放进本篇 1 篇。
+     - 扩到全部 24 个池子的 13 篇框架论文：仍只有本篇命中。MoCo（01-29，0.50）有代码、「26 model collaboration methods」，但摘要没有点名模型，不命中；如果去掉「named current open models」，它会被放进来，升到 0.64 以上。
+     - 这条建议的收益很小：本篇本来就在前 15，DataFlex 又因为没写开源救不回来。我倾向于先不改，等再出现一两篇同类论文再决定。
+  2. 不建议把框架抬到 0.75 以上，也不建议为框架改 ⭐ 标准。只看摘要分不出哪个框架以后会被广泛使用：上面 13 篇里每一篇都自称「unified」「extensible」或「open-source」。读者点名的框架论文由回顾刊的 `--must` 和读者 boost 处理。
+
 ### 2603.05498 The Spike, the Sparse and the Sink: Anatomy of Massive Activations and Attention Sinks（批次 2026-03-05）——按规则打分正确，摘要没有模型、规模和数字；它在 9 篇 0.62 里排第一，进前 15 靠的是池子顺序，不是方向配额
 
 - **标签**：H（可解释性与机制分析），score 0.62，`star_candidate` false。cats 为 cs.AI（主）、cs.CL；comment 为空；`code` 为空，摘要里也没有代码链接；`affiliation` 为空。只有 llm 一个标签。summary_zh 是「通过系统实验指出大规模激活与注意力汇聚的共现主要是现代Transformer设计的产物」，写了第一个结论，没写 pre-norm 是关键这一点。
@@ -299,6 +328,31 @@ P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息�
   - 多出来的分，我推测来自两处摘要之外的信号：标题里的「Mamba-3」让 agent 认出这是一个知名架构系列的下一代（和 GLM-5 一节说的模型系列知名度是同一回事，star_why 写的是「状态空间架构新一代」），以及 comment 的「ICLR 2026」（star_why 原样写了进去）。
   - 单靠 ICLR 不够：同批 llm 相关论文里 comment 写了 ICLR 2026 的另外 6 篇是 0.45–0.55；comment 有任何会议或期刊录用信息的 39 篇中位数 0.52，没有的 103 篇中位数 0.50。所以录用信息没有被系统地加分，起作用的是系列名和录用信息叠在一起。我推测没有这两样，本篇会在 0.66–0.70，仍在前 15，但不进 `star hints`。录用信息影响的是 ⭐ 提名，不影响入选。
   - 这条 comment 不是回顾入库才有的。我推测 3 月 16 日当天的 v1 就写着「ICLR 2026」，依据是 ICLR 2026 的录用结果在 1 月底公布（我的背景知识，不联网没有核对），比这个批次早。所以这里的分数和日常运行会打出的分数应当一致，不属于原因 10 说的回顾批次虚高。
+
+### 2603.26164 DataFlex: A Unified Framework for Data-Centric Dynamic Training of Large Language Models（批次 2026-03-27）——低于切线（第 23）：摘要没写开源，0.55 合乎规则；它是本批唯一的 B 方向论文，但方向配额只有 7 个名额，轮不到它
+
+- **标签**：B（预训练与数据），score 0.55，`star_candidate` false。只有 llm 一个标签。cats 为 cs.LG（主）、cs.CL；comment 为空，`code` 为空，摘要里也没有代码链接或「open-source」字样；`affiliation` 为空。comment 里没有录用信息。summary_zh 是「基于 LLaMA-Factory 统一数据选择、混合比例调整和样本重加权，在 Mistral-7B 等模型上验证。」，写了「验证」，没写结论。
+- **排名**：llm 标签 72 篇，相关 54 篇，本篇第 23。0.55 有 7 篇并列（第 20–26 名），本篇是其中第 4 篇。切线（第 15 名）0.58，0.58 有 3 篇（第 15–17 名），按池子顺序只有第 15 名的 PAPO 进了。入选的最低分 0.58，本篇差 0.03 加同分顺序。本批 llm 各方向最高分：A 0.78、D 0.72、E 0.68、F 0.68、C 0.62、G 0.62、H 0.62、I 0.62、J 0.60、B 0.55（本篇）。B 方向只有本篇 1 篇。唯一的 `star_candidate` 是 HF 补充的 Intern-S1-Pro（0.78）。
+- **热度**：`src` 只有 `arxiv`；四份热度快照里都没有它。
+- **诊断（分数）**：
+  - 摘要有规模和实验，但证据偏薄：「Dynamic data selection consistently outperforms static full-data training on MMLU across both Mistral-7B and Llama-3.2-3B」「DoReMi and ODM improve both MMLU accuracy and corpus-level perplexity over default proportions when pretraining Qwen2.5-1.5B on SlimPajama at 6B and 30B token scales」「DataFlex also achieves consistent runtime improvements over original implementations」。模型在 1.5B–7B，对照组是「static full-data training」和「default proportions」，属于弱基线；速度提升没有数字；结论只是已有方法在框架里能复现。
+  - 最关键的一项没写：摘要和 comment 都没说代码开源。框架论文的价值主要来自发布，按「evidence that is not stated (scale, baselines, release) counts as absent」，「released weights/data/code」这一项算没有。摘要里和发布最接近的是「built upon LLaMA-Factory」「drop-in replacement for standard LLM training」「reproducible infrastructure」，都不是发布声明。
+  - 照评分表：「A sound method or benchmark with standard baselines and a few models, gains of the expected size」对应 0.55–0.69，本篇在这一档的下沿，是**规则的正确执行**。和 dLLM 一样，评分表没有框架这一类（见上一节的 13 篇统计）。
+  - 和 dLLM 比：DataFlex 的实验证据更多（三个具名模型、两个 token 规模、MMLU 和困惑度），dLLM 一个数字都没有，但 dLLM 写了「open-source framework」、comment 有代码链接、发布了 checkpoint，分数高 0.07。我推测差别主要来自是否写明发布，依据是两篇在其余权重项上都只有「reusable」一项，而发布是唯一一项一篇有、一篇没有的。两篇在不同的子批次（dLLM 在 02-26 的 b3，DataFlex 在 03-27 的 b2），不是同一个 agent 打的分，所以这个推测不能完全排除 agent 之间的差异。
+  - 我推测读者看重它是因为它可以直接接进 LLaMA-Factory 的训练流程，依据是摘要里的「fully compatible with the original training workflow」「drop-in replacement」。作者（Hao Liang、Zhengyang Zhao 等）打标签时看不到。
+- **诊断（出刊机制）**：
+  - **方向配额轮不到它**。`select.py` 先给每个方向最高的一篇保底，但最多占一半名额（15 // 2 = 7）。本批有 10 个非 Z 方向，按各自最高分排序，前 7 个是 A、D、E、F、C、G、H；I（0.62）、J（0.60）、B（0.55）没有保底。I 和 J 靠分数进了，B 只有本篇一篇、分数最低，所以 B 方向在这一期一篇都没有。这不是异常：24 个 llm 池子里有 23 个出现过「某方向一篇都没入选」，共 52 次，这些方向的最高分在 0.45–0.62 之间，D（长上下文）占 16 次。
+  - **HF / HN 补充论文占了 9 个名额**。本批相关论文里有 17 篇补充论文，11 篇 ≥0.55；入选的 15 篇里 9 篇是补充论文（前 6 名全是），是 24 个 llm 池子里最多的一次（24 个池子入选的 360 篇里补充论文 75 篇，每期中位数 2.5 篇）。只算本批 arXiv 论文，本篇排第 13，在前 15 里。
+  - 两种改法都试过：把方向配额放开到所有方向（`cap // 2` 改成 `cap`），本篇能进，但 24 个池子共要换进 52 篇（最低 0.45），换出的都是 0.55–0.64 的论文，误伤大于收益；把补充论文限制在 5 篇以内，本批换进 2603.26233、2603.26380、2603.26663、2604.08571 四篇，2603.26380 是 0.55 同分里的第一篇，本篇前面还有 2603.26323 和 2603.26846，名额在它之前就用完了，还是进不去。所以不建议为它改出刊机制。
+- **对比（同批次排在它前面或同分的）**：
+  - 2603.26535 PAPO（F，0.58，第 15 名，最后一个入选）：comment「EMNLP 2026 Main Conference」，「Experiments across multiple model scales and six benchmarks」「reaching 51.3% vs.\ 46.3% on OlympiadBench」。有具体数字和会议，是一个 GRPO 的小改进，高 0.03 进了。
+  - 2603.26663 Weight Tying Biases Token Embeddings Towards the Output Space（H，0.56）：没有规模和数字，有一个机制性的发现（「tied embedding matrices align more closely with output (unembedding) matrices」）。高 0.01。
+  - 同分 0.55 的 2603.26380 Switch Attention（C）：comment「EMNLP 2026 main」，「twenty-three benchmark datasets」，没有数字和代码，在池子顺序上排在本篇前面。说明在 0.55 这一层，带会议录用的方法论文和没写发布的框架论文没被区分开。
+- **新规则（PR #82）下**：S1–S5 都不适用，分数不变。上一节建议的 S8 要求写明发布，本篇也不命中。P7：本池 8 个子批次没有命中（≥8 个标签的子批次里单个分数占比最高 0.19，在 b2 和 b6；b7 只有 7 个标签，不检查）。本篇在 b2（池子第 168 篇），b2 的 9 个 llm 标签最高 0.58，本篇和另一篇 0.55 并列第 2。
+- **建议**：
+  1. 不改打分规则。缺的是发布声明，放宽「没写的算没有」会让所有自称框架的论文都受益。
+  2. 不改出刊机制，理由见上面的两次模拟。
+  3. 这类论文在日常运行里只能靠读者 boost（它在「其他相关」里，有 boost 按钮），回顾刊用 `--must`。
 
 ### 2607.24653 Kimi K3: Open Frontier Intelligence（批次 2026-07-27）——打分正确
 
@@ -527,6 +581,32 @@ P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息�
 - **排名**：相关 22 篇中第 1，第 2 名 0.62，切线 0.48。
 - **热度**：`src` 只有 `arxiv`。
 - **为什么打对了**：摘要写了生产负载和量化结果：「Our evaluation on three models with production agentic workloads」「improves offline inference throughput by up to 1.87×」「improve online serving throughput by an average factor of 1.96× without violating SLO」，对上评分表的「production deployment」和「real-hardware numbers」。没有点名 GPU 型号，也没有和 vLLM / SGLang 比（对照是「our in-house inference system」），仍到了 0.78，所以 DFlash 一节「≥0.75 的 ai-infra 论文都点名了 GPU」不是硬条件，「生产负载」可以顶替。出处（DeepSeek，我推测，依据是 in-house 推理系统和 PD 分离架构的描述）打标签时看不到。
+
+### 2602.24286 CUDA Agent: Large-Scale Agentic RL for High-Performance CUDA Kernel Generation（批次 2026-02-27）——ai-infra 第 2 名、D 方向第一，0.66 是规则的正确执行：摘要没写 GPU、没写开源，「faster rate」是胜率不是加速倍数；LLM 侧按单一领域、单一榜单给了 0.55
+
+- **标签**：ai-infra D（算子与编译），score 0.66，`star_candidate` false；llm F（强化学习与推理），score 0.55，`star_candidate` false。cats 为 cs.LG（主）、cs.AI；comment 为空，`code` 为空，摘要里没有代码链接；`affiliation` 为空。comment 里没有录用信息。summary_zh 是「用大规模 agentic RL 训练模型生成 CUDA 算子，目标超过 torch.compile。」，只写了目标，没写结果。
+- **排名（ai-infra）**：ai-infra 标签 29 篇，相关 26 篇，本篇第 2，0.66 只有它一篇。切线（按分数第 15 名）0.50（0.50 有 3 篇，第 15–17 名）。D 方向的配额就是本篇。本批 ai-infra 各方向最高分：I 0.72（2603.10031 AMD Instinct 评测）、D 0.66（本篇）、B 0.62、A 0.58、G 0.57、H 0.55、C 0.52、E 0.50。整批 0 篇 `star_candidate`，0.70 以上 1 篇，不同分数 13 个。
+- **排名（llm）**：llm 标签 56 篇，相关 53 篇，本篇第 13。0.55 有 7 篇并列（第 12–18 名），本篇是其中第 2 篇；按配额，E 方向的名额给了第 16 名的 RewardUQ，按分数补位到第 14 名为止，本篇在前 15 里。切线 0.55。本批 llm 最高 0.66（SWE-rebench V2），0 篇 `star_candidate`。
+- **热度**：`src` 只有 `arxiv`；四份热度快照里都没有它。
+- **诊断（ai-infra）**：
+  - 摘要的结果只有一句：「CUDA Agent achieves state-of-the-art results on KernelBench, delivering 100\%, 100\%, and 92\% faster rate over torch.compile on KernelBench Level-1, Level-2, and Level-3 splits, outperforming the strongest proprietary models such as Claude Opus 4.5 and Gemini 3 Pro by about 40\% on the hardest Level-3 setting」。「faster rate」是生成的算子快过 torch.compile 的题目占比，不是加速倍数；摘要没写几何平均加速、没写在哪款 GPU 上测、没写模型规模，也没有代码。
+  - 逐项对权重：「measured on real hardware at meaningful scale (which GPUs, how many, which models)」：没写 GPU，按没有算。「fair baselines (… vLLM, SGLang, TensorRT-LLM, Megatron, DeepSpeed, FlashAttention …)」：对比的是 torch.compile 和两个前沿闭源模型。torch.compile 是 PyTorch 自带的编译器，算强基线，但不在 scope 列出的名单里，我推测 agent 只算了一半。「production deployment」「open-source system」：都没有。「findings that change common beliefs」：摘要开头的「LLMs remain uncompetitive with compiler-based systems such as torch.compile」被它推翻了，但写成的是自己的结果，不是测量出来的通行看法被推翻。
+  - 0.70–0.84 一档的 Typical paper 是「Real multi-GPU or cluster results on current models, beating vLLM / SGLang / Megatron-class baselines, with code released or a production deployment」，写的是训练和推理服务系统，用 LLM 写算子的论文对不上；0.55–0.69 一档「A complete system or kernel with real-hardware numbers and fair baselines」能对上。0.66 在这一档的上沿，是**规则的正确执行**。
+  - 同类论文的分数都在这个位置。全部 24 个池子里，用 LLM 生成或优化算子的 ai-infra 论文有 11 篇：AscendKernelGen 2601.07160（0.60）、AscendCraft 2601.22760（0.58）、Dr. Kernel 2602.05885（0.64）、Fine-Tuning GPT-5 for GPU Kernel Generation 2602.11000（0.66）、KernelBlaster 2602.14293（0.64）、DICE 2602.11715（0.46）、K-Search 2602.19128（0.62）、本篇（0.66）、MobileKernelBench 2603.11935（0.56）、2607.23089（0.60）、KernelShift 2611.29590（0.50，11-23 和 11-25 两个池子各一份）。最高 0.66，只有本篇和 GPT-5 那篇。Dr. Kernel 开源了环境、训练代码、模型和数据（「All resources … are included in https://www.github.com/hkust-nlp/KernelGYM」），也只有 0.64。
+- **诊断（llm）**：
+  - 0.55 对应 0.45–0.54 一档的「One model family or one benchmark」再往上一点：只有 KernelBench 一个榜单，没写模型规模，没有代码。我推测 agent 还把它看成领域应用（scope 的 FALSE 写着「papers that merely *use* an LLM as a tool for a domain application」），依据是同类论文在 llm 的分数都不高：Dr. Kernel 0.55、GPT-5 那篇 0.45、DICE 0.52，其余 7 篇没有打 llm 标签。
+  - 对 LLM 读者，这篇的内容是一个大规模 agentic RL 的配方：「a scalable data synthesis pipeline, a skill-augmented CUDA development environment with automated verification and profiling to provide reliable reward signals, and reinforcement learning algorithmic techniques enabling stable training」，结果在最难的一档上超过 Claude Opus 4.5 和 Gemini 3 Pro 约 40%。这对上权重项「clear, reusable recipes」，但「large-scale」没有任何数字支撑。
+- **这是原因 7 的另一种情况**：原因 7 说的是跨主题论文只打了一个标签。这篇两个标签都打了，但每个主题只按自己的维度计分：AI Infra 要硬件、主流系统基线和开源，LLM 要模型规模、多个榜单和开源。论文的价值在两者的结合（RL 训练出来的模型在一个可验证、难度高的系统任务上超过编译器和前沿模型），哪一边的评分表都没有对应的项。两边缺的又是同一类证据：规模、加速倍数、代码。
+- 我推测作者来自大机构的 RL 团队，依据是我自己的背景知识（不是池子里的数据）：池子里的 `authors` 有 Qiying Yu，他是 DAPO 的作者之一。打标签的输入没有作者；即使按 P4 把作者加进输入，看到的也只是姓名，没有单位，能不能据此判断出处取决于 agent 认不认识这些名字。
+- **对比（同批次排在它前面的）**：
+  - 2603.10031 Architecture-Aware LLM Inference Optimization on AMD Instinct GPUs（ai-infra I，0.72，第 1）：「four models spanning 235B to 1 trillion parameters」「on an 8-GPU cluster with 2TB aggregate HBM3e using vLLM v0.14.1」「15,944 and 15,343 tok/s」，comment「40 pages … Technical report」。GPU 型号、模型、主流框架和数字都写了，但它只是一份评测，没有新系统。它比本篇高 0.06，说明评分表对「写清了硬件和数字的测量」给分高于「没写硬件的新方法」。
+  - 2603.13281 ICaRus（ai-infra B，0.62，第 3）：「up to 11.1x lower P95 latency and 3.8x higher throughput in multi agent workflow with 8 different models」。有加速倍数，没写硬件、没有主流框架基线、没有代码，比本篇低 0.04。
+  - 2602.24110 Recycling Failures（llm F，0.62，F 方向第一）：同方向的 RLVR 算法论文，「increases diversity score by 13.5%」「average accuracy of 46.6% on math reasoning」，没有模型规模和代码。一个常规的 RLVR 改进比本篇在 llm 高 0.07，我推测是因为它属于数学推理这个核心话题，而本篇被看成 CUDA 这个应用领域。
+- **新规则（PR #82）下**：ai-infra 的 S4 在 0.70–0.84 一档加了「an ML compiler, kernel DSL or layout / tiling abstraction that claims to match or beat vendor libraries … on two or more kinds of current hardware, with code released or accepted at a systems venue」。本篇是用 RL 训练的写算子模型，不是编译器或抽象；没写硬件；没有代码也没有会议，不命中。权重项新加的「For compilers and kernel abstractions, matching vendor libraries counts as a fair baseline」说的是编译器自身，本篇的基线 torch.compile 是编译器而不是厂商库，我推测分数不变。11 篇同类论文里也没有命中 S4 的：AscendKernelGen 提到「vendor」、有代码，但只有昇腾一类硬件。llm 的 S1–S3 不适用，S5 不影响（两个标签已经都有）。P7：本池 8 个子批次没有命中（≥8 个标签的子批次里单个分数占比最高 0.24，在 b0；b7 只有 5 个标签，不检查）。本篇在 b0（池子第 6 篇），b0 的 7 个 ai-infra 标签里它最高。
+- **建议**：
+  1. 不改打分规则。缺的是 GPU、加速倍数和代码，「没写的算没有」对这类论文是合理的：同类的 11 篇里，摘要写了几何平均加速和基线的 GPT-5 那篇（「geometric mean speedup of 2.12x」）也只有 0.66，单开一档会把整类论文一起抬上去，而只看摘要分不出哪一篇的结果更可靠。
+  2. summary_zh 只写了「目标超过 torch.compile」，没写胜率和超过前沿模型 40% 的结果。这是 P8 记录的现象（summary_zh 漏写结论或数字）的又一例。
+  3. 这篇在日常运行里会以 ai-infra 第 2 名出现在那一期里，⭐ 由主会话读全文后决定；回顾刊用 `--must`。
 
 ### 2603.12201 IndexCache: Accelerating Sparse Attention via Cross-Layer Index Reuse（批次 2026-03-12）——本批第 2 名，0.68 是规则的正确执行：摘要有真实模型和加速倍数，但没写硬件、没和主流框架比、没有代码
 
