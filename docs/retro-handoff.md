@@ -45,6 +45,7 @@
 - **2606.19348 DeepSeek-V4 的日期可疑**：编号是 6 月的，arXiv API 给的 v1 提交时间是 4 月 26 日，排期里暂放 04-27。抓取 04-27 后看它在不在论文池里；不在就查它实际在哪个批次，改排期。
 - **两篇论文 v1 的标题和现在不同**：2601.19092 的 v1 叫「Axe: A Simple Unified Layout Abstraction…」（现名 TIRx），2604.17172 的 v1 叫「CCCL」（现名 UCCL-Zip）。是同一篇。
 - **tongtu 遇到超高的 `[H]` 图会无限分页**。2608.09867 两次都在 precompile 超时：附录里一张 940 × 1467 pt 的 `\begin{figure}[H]` 图加图注超过版心，xelatex 不停开新页（日志排到 9 万多页）。重跑没用，直接放弃这篇的译文；`tongtu status` 一直停在 precompile、`build/sandbox/tex/main.log` 里页码疯涨就是这个问题，不用等满 600 秒。工作目录已发给读者，tongtu 修好之前同类论文都会这样。
+- **连续抓取几个历史批次时，热门补充会重复**：`fetch` 只跳过已经有论文池的批次里的论文，先抓完几批再逐批 `build` 时，前一批的 HF / HN 热门论文会被后一批再收一次。`ingest.py build` 现在会去掉已经在更早论文池里的热门补充（#79 之前入库的 01-12、01-29 已按此重建）。按日期先后 `build`、合并即可。
 - **arXiv API 会限流（429）**。`fetch_arxiv.py` 自带重试；不要同时跑两个 `fetch`，也不要在 `fetch` 期间另外批量查 API。
 - **2026 年的 arXiv 假期没有录入**：`no_announce` 里只有 11-26。如果某个批次 `fetch` 出来候选数异常（过少，或者是平时的两倍），先查 https://info.arxiv.org/help/availability.html 。
 - **打标签的 agent 会在 scratchpad 根目录留下临时脚本**（`mk_b0.py` 之类）。看过，是把手写的标签用 Python 写成 JSON，不是按关键词打标签。

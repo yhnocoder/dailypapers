@@ -160,7 +160,13 @@ def build(batch, work):
     if missing:
         sys.exit(f"{len(missing)} candidates have no tagging result, e.g. {missing[:3]}")
     papers, warn = [], []
+    known = recent_pool_ids(batch)
+    dup = [p["id"] for p in A["papers"] if p["src"][0] != "arxiv" and p["id"] in known]
+    if dup:  # pools of earlier batches built after this fetch (e.g. several historical batches fetched in a row)
+        print(f"dropped {len(dup)} hot extras already in an earlier pool: {', '.join(dup)}")
     for p in A["papers"]:
+        if p["id"] in dup:
+            continue
         o = out[p["id"]]
         tags = {}
         for tid, t in (o.get("tags") or {}).items():
