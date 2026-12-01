@@ -10,25 +10,25 @@
 - **回顾批次拿到的是论文的最新版本**。回顾入库时 arXiv 返回的是当前的标题、摘要和 comment，不是 v1。2601.19092 的 comment 已经写着「Accepted to ASPLOS 2027」，标题也是改过的 TIRx。所以回顾批次的分数可能高于当天日常入库会打出的分数，标题改过的论文（2601.19092、2604.17172）尤其要注意。
 - **热度快照从 2026-11-26 才开始存**。在这之前就涨完的论文，热点榜上看不到它们的新增。
 
-## 汇总（截至 2026-12-01，已分析 14 个批次、21 篇）
+## 汇总（截至 2026-12-01，已分析 18 个批次、26 篇）
 
 | | 篇数 | 论文 |
 |---|---|---|
-| 回顾刊点名 | 13 | Step 3.5 Flash 2602.10604、Spike & Sink 2603.05498、DFlash 2602.06036、Hot Mess 2601.23045、Quartet II 2601.22813、GDPO 2601.05242、Engram 2601.07372、TIRx 2601.19092、Embedding 缩放 2601.21204、Joules 2601.22076、Kimi K3 2607.24653、2608.09867、BDH-CQ 2608.09888 |
+| 回顾刊点名 | 18 | GLM-5 2602.15763、Empty Shelves 2602.14080、Obfuscation Atlas 2602.15515、DualPath 2602.21548、IndexCache 2603.12201、Step 3.5 Flash 2602.10604、Spike & Sink 2603.05498、DFlash 2602.06036、Hot Mess 2601.23045、Quartet II 2601.22813、GDPO 2601.05242、Engram 2601.07372、TIRx 2601.19092、Embedding 缩放 2601.21204、Joules 2601.22076、Kimi K3 2607.24653、2608.09867、BDH-CQ 2608.09888 |
 | 读者 boost | 1 | Copilot 行内编辑 2611.33314 |
 | 热点保送 | 7 | Stable GDN-2 2611.34051、FP64 2609.37693、Solve Vision with Code 2611.34813、ProxyGenBench 2611.34457、StateWeaver 2611.34290、Boundary-Aware 2611.32238、Motion Mamba 2.0 2611.29897 |
-| 打分正确（≥0.75 且提名 ⭐） | 4 | Kimi K3（0.95）、Engram（0.86）、Step 3.5 Flash（0.82）、Joules（0.78） |
-| 进了前 N，但没有 ⭐ 提名 | 6 | DFlash（0.72，第 1）、Hot Mess（0.66，第 2）、Embedding 缩放（0.74，第 3）、GDPO（0.62，第 7）、TIRx（0.66，第 4）、Copilot（0.65，第 4） |
+| 打分正确（≥0.75 且提名 ⭐） | 6 | Kimi K3（0.95）、GLM-5（0.90）、DualPath（0.78）、Engram（0.86）、Step 3.5 Flash（0.82）、Joules（0.78） |
+| 进了前 N，但没有 ⭐ 提名 | 9 | Obfuscation Atlas（0.70，第 3）、IndexCache（0.68，第 2）、Empty Shelves（0.66，第 8）、DFlash（0.72，第 1）、Hot Mess（0.66，第 2）、Embedding 缩放（0.74，第 3）、GDPO（0.62，第 7）、TIRx（0.66，第 4）、Copilot（0.65，第 4） |
 | 落在切线上、靠同分顺序才进 | 2 | 2608.09867（0.60）、Spike & Sink（0.62，9 篇同分里第 1） |
 | 低于切线 | 7 | Quartet II（0.50，第 19，打标签异常）、BDH-CQ、Stable GDN-2、Solve Vision with Code、ProxyGenBench、StateWeaver、Boundary-Aware |
 | 低于 `min_score`（未收录） | 1 | Motion Mamba 2.0（0.40） |
 | 全部入选（相关篇数少于上限） | 1 | FP64（0.48，9 篇全入选） |
 
-21 篇里，按**现行规则**算打分本身有问题的不多：ProxyGenBench、StateWeaver、Boundary-Aware、FP64、Stable GDN-2、GDPO、BDH-CQ 都是摘要里没写出评分表要的证据，按规则就是这个分。问题集中在三处：评分表缺某些价值维度；摘要之外的信号（出处、热度、后续采用）在打标签时看不到；出刊和热点榜的机制。
+26 篇里，按**现行规则**算打分本身有问题的不多：ProxyGenBench、StateWeaver、Boundary-Aware、FP64、Stable GDN-2、GDPO、BDH-CQ 都是摘要里没写出评分表要的证据，按规则就是这个分。问题集中在三处：评分表缺某些价值维度；摘要之外的信号（出处、热度、后续采用）在打标签时看不到；出刊和热点榜的机制。
 
 ### 原因（一篇可能有多个）
 
-1. **0.70 以上要求摘要写出规模、强基线和数字，没写的按没有算**（GDPO、TIRx、Copilot、2608.09867、BDH-CQ）。各主题实际上只有一类论文能稳定到 0.70+：LLM 是大厂技术报告和大规模实验（Engram 27B、等参数等 FLOPs 基线，0.86；Constitutional Classifiers++ 有生产流量数字和 1,700 小时红队，0.82），AI Infra 是超过 vLLM / Megatron 类基线的系统（2026-01-08、01-27 两批 44 篇相关论文 0 篇 ≥0.75）。原先写的「除了技术报告基本够不着」不准确，准确的说法是：摘要没有规模和数字的论文，上限在 0.69 左右；写了规模和对照能到 0.70–0.74（2601.21204、2601.21571），再写出具体数字才过 0.75。AI Infra 同理：DFlash 有加速倍数、强算法基线和代码，到 0.72；12 个池子里 ≥0.75 的 4 篇 ai-infra 论文都点名了 GPU 型号。LLM 的 H（可解释性）方向和 J 方向一样上不去：12 个现行规则的池子里 H 方向 109 篇，最高 0.68。GDPO 摘要里没有一个模型名、规模或数字，只和 GRPO 比；TIRx 没写硬件、没点名厂商库。这条规则本身合理，问题在于摘要笼统的好论文和摘要笼统的普通论文在入库时分不开。
+1. **0.70 以上要求摘要写出规模、强基线和数字，没写的按没有算**（GDPO、TIRx、Copilot、2608.09867、BDH-CQ）。各主题实际上只有一类论文能稳定到 0.70+：LLM 是大厂技术报告和大规模实验（Engram 27B、等参数等 FLOPs 基线，0.86；Constitutional Classifiers++ 有生产流量数字和 1,700 小时红队，0.82），AI Infra 是超过 vLLM / Megatron 类基线的系统（2026-01-08、01-27 两批 44 篇相关论文 0 篇 ≥0.75）。原先写的「除了技术报告基本够不着」不准确，准确的说法是：摘要没有规模和数字的论文，上限在 0.69 左右；写了规模和对照能到 0.70–0.74（2601.21204、2601.21571），再写出具体数字才过 0.75。这个边界只对 B、C、E、F 等方向成立，H、I、J 见原因 10。AI Infra 同理：DFlash 有加速倍数、强算法基线和代码，到 0.72；IndexCache 有真实模型和加速倍数，没写硬件、没和主流框架比，0.68。≥0.75 的 ai-infra 论文要么点名了 GPU 型号或主流框架（ThunderAgent 没写 GPU，点名了 vLLM），要么写了生产负载上的结果（DualPath 两样都没写，靠「production agentic workloads」到了 0.78）。GDPO 摘要里没有一个模型名、规模或数字，只和 GRPO 比；TIRx 没写硬件、没点名厂商库。这条规则本身合理，问题在于摘要笼统的好论文和摘要笼统的普通论文在入库时分不开。
 2. **分数扎堆，切线附近的排序是随意的**（2608.09867；v1 批次普遍）。2026-08-10 第 15 名落在 16 篇 0.60 里；v1 的 11-25 批次 LLM 79 篇只有 6 个不同分数，VLM 73 篇并列 0.50。#42 加了「两位小数」后，11-27、11-30 的 LLM 不同分数有 13 个、11 个，已经缓解。
 3. **评分表不惩罚新架构，但新架构只有在大规模、强基线下才拿得到高分**（BDH-CQ；对照 Engram、Gecko 0.72）。150M、一个榜单的新范式直接命中「small models only」。把训练失败追到机制的诊断类论文（Stable GDN-2）也没有对应的项。
 4. **某些价值维度不在评分表里**：对已部署前沿产品的攻击（2608.09867）、具名产品的线上 A/B（Copilot；AI Infra 的表有「production deployment」，LLM 的没有）、编译器的跨后端通用和追平厂商库（TIRx）。
@@ -37,6 +37,7 @@
 7. **跨在两个主题之间的论文只打了一个标签**（Solve Vision with Code、Motion Mamba 2.0）。把视频生成模型当视觉推理器评测的论文只打了 vlm，没打 diffusion；动作生成上人形机器人的论文只打了 embodied，评测主要在动画数据集上。每个主题都按「不是本主题核心」给低分。
 8. **热度加分救不了低于 `min_score` 的论文**（Motion Mamba 2.0）。它出刊时已有 224 赞，是窗口内 HF 第一，但 0.40 不算相关，没有加分资格；就算有，0.15 的上限也抬不过切线。
 9. **单个打标签 agent 整批给同一个分，入库时没有检查**（Quartet II）。2026-01-30 的子批次 b7 的 17 个标签全是 0.50，Quartet II 按评分表应在 0.55–0.62（我推测，参照同类的 ARCQuant 在 01-12 拿 0.58），掉到 0.50 后在 12 篇同分里排第 19。12 个论文池、140 个子批次里只出现过这一次，但 `build` 不检查分数分布。
+10. **分析类方向（LLM 的 H、I、J）的分数和摘要证据关系不大**（Empty Shelves、Hot Mess、Spike & Sink、Obfuscation Atlas）。15 个现行规则池子里这三个方向共 789 篇，≥0.70 只有 4 篇，I 方向 333 篇只有 1 篇。Empty Shelves 写了 13 个模型（含 GPT-5、Gemini-3）、数字和明确推翻通行解释的结论，仍是 0.66；Obfuscation Atlas 没有模型和数字，却到 0.70（我推测是 comment 里「Accepted at ICML 2026 (Oral presentation)」和结论一起抬的分）。0.70–0.84 一档写着「a careful analysis whose conclusion is not what people assume」，但没有一篇只靠这一条进去，我推测分析类论文被 0.55–0.69 一档的「A sound method or benchmark」锚住了。
 
 ### 建议
 
@@ -44,7 +45,7 @@
 
 **已采纳（2026-12-01，读者同意）**：S1–S5 和 P2、P3。`rules_version` 升级为 llm v5、ai-infra v6、vlm / diffusion / embodied v5、search-rec v7（`classify.md` 对所有主题生效）。这之前入库的批次（包括 1 月的 5 个回顾批次）是旧规则打的分，复盘时照旧规则分析；之后入库的批次要检查这几条有没有按预期生效、有没有放进误报。S6 和 P1、P4–P6 暂不做。P7 随后也采纳了（`ingest.py build` 遇到这种子批次直接报错，要求补跑），P8 暂不做。
 
-P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息（2026-01-30 的 llm 相关 158 篇里 40 篇有），用会议做次级信号会让回顾批次和日常批次不一致；用「有代码」做次级信号会把没有代码的分析论文往后推（Spike & Sink 会从同分第 1 降到第 4 或第 5）。
+P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息（2026-01-30 的 llm 相关 158 篇里 40 篇有），用会议做次级信号会让回顾批次和日常批次不一致。录用信息在回顾批次里没有被系统地用来加分（21 篇 Oral / Spotlight 的中位数只有 0.55），但个别论文可能被抬了分（Obfuscation Atlas），所以回顾批次的分数应看作日常运行的上限；用「有代码」做次级信号会把没有代码的分析论文往后推（Spike & Sink 会从同分第 1 降到第 4 或第 5）。
 
 | # | 改什么 | 能救回 | 误伤检查 |
 |---|---|---|---|
@@ -66,8 +67,8 @@ P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息�
 | P5（可选） | `select.py`：出刊时本主题有标签、HF 累计 ≥200 的本批论文直接进 `shown` | Motion Mamba；门槛 100 时 embodied 会多进 4 篇 |
 | P6（可选） | `hot.py`：score < 0.55 的热点论文只保送成 `shown`，不给 ⭐ | FP64 这类范围边缘的热门论文 |
 | S7（可选） | AI Infra：无损、对最强同类方法 2 倍以上端到端提升、多个当前模型、有代码的推理算法，0.72–0.80 | DFlash；15 个池子只放进本篇，但依赖作者自己的「最强方法」说法，和「没写的算没有」冲突 |
-| P7 | `ingest.py build`：某个子批次 ≥8 个标签且不同分数 ≤2，或单个分数占 ≥60% 时 WARNING，补跑这一批 | 原因 9；12 个池子 140 个子批次只命中 2026-01-30 b7 |
-| P8（可选） | `classify.md`：summary_zh 有结论的写结论和关键数字，不只写做了什么 | summary_zh 漏写结论或数字已出现 4 次（2608.09867、2611.34813、Hot Mess、DFlash）；是否影响打分没有数据 |
+| P7 | `ingest.py build`：某个子批次 ≥8 个标签且不同分数 ≤2，或单个分数占 ≥60% 时 WARNING，补跑这一批 | 原因 9；15 个池子 167 个子批次只命中 2026-01-30 b7 |
+| P8（可选） | `classify.md`：summary_zh 有结论的写结论和关键数字，不只写做了什么 | summary_zh 漏写结论或数字已出现 6 次（2608.09867、2611.34813、Hot Mess、DFlash、IndexCache、Obfuscation Atlas）；是否影响打分没有数据 |
 
 即使都不改，GDPO 这类摘要笼统、价值靠后续采用证明的论文，入库时也救不回来，只能靠热点保送、读者 boost 和回顾刊的 `--must`。
 
@@ -147,6 +148,76 @@ P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息�
 - **排名**：相关 158 篇中第 1，第 2 名 0.73，切线 0.62。
 - **热度**：`src` 只有 `arxiv`。
 - **为什么打对了**：摘要写了评分表顶档要的规模和发布（「a 196B-parameter foundation with 11B active parameters」），comment 写明是技术报告。分数没到 0.85，我推测是因为摘要没写出 Kimi K3 那样的「release the full … weights」和具体基准数字，打标签时看不到出处（StepFun）也有关系（原因 5）。不影响入选和提名。
+
+### 2602.14080 Empty Shelves or Lost Keys? Recall Is the Bottleneck for Parametric Factuality（批次 2026-02-16）——进了前 15（第 8），但打低了：摘要有 13 个模型、点名的前沿模型、数字和与常见看法相反的结论，仍停在 I 方向常见的 0.66
+
+- **标签**：I（评测与 Benchmark），score 0.66，`star_candidate` false。cats 为 cs.CL（主）、cs.AI；comment 为空；`code` 为空，摘要里也没有数据或代码链接；`affiliation` 为空。只有 llm 一个标签。summary_zh 是「按事实粒度刻画LLM知识的可召回性，在13个模型的400万条回答上发现召回是主要瓶颈」，结论和规模都写了。
+- **论文池里的版本**：comment 为空，摘要里没有录用或版本信息，看不出和 v1 有没有差别（不联网，没有核对）。
+- **排名**：
+  - llm 相关 144 篇（llm 标签 171 篇）中第 8。0.66 有 5 篇并列（第 6–10 名：2602.14872 Implicit Curriculum、2602.14721 WebWorld、本篇、2602.14111 Sanity Checks for SAEs、2602.12670 SkillsBench），本篇在池子第 274 位，排 5 篇里第 3。纯按分数第 15 名（切线）0.62，0.62 有 2 篇。本批 llm 有 20 个不同分数。
+  - 按 `select.py` 的配额（F、J、I、G、H、C、E 七个方向各取一篇），**I 的名额给了 0.67 的 2602.11988 Evaluating AGENTS.md（HN 补充论文）**，本篇靠分数在补位阶段进入。实际入选的最低分是 0.60（E 方向配额给了 0.60 的 Small Reward Models）。
+  - 本篇降到 0.64 仍在前 15（第 13），降到 0.62 就掉出去（第 15 名的位置被池子顺序更靠前的同分论文占走）。离掉出只有 0.04。
+- **本批 llm 各方向最高分**：F 0.82（2602.10177 Towards Autonomous Mathematics Research，HN 补充，唯一的 `star_candidate`）、J 0.74（2602.15001 Boundary Point Jailbreaking）、I 0.67（AGENTS.md，HN 补充）、G 0.66、H 0.66、C 0.62、E 0.60、B 0.58、D 0.56。I 方向本批 arXiv 论文里本篇最高。0.70 以上只有 2 篇。
+- **热度**：`src` 只有 `arxiv`，没有 HF / HN 信号。
+- **诊断**：
+  - 和 Hot Mess、Spike & Sink 不同，本篇的摘要写出了评分表要的规模、模型和数字：「Across 4 million responses from 13 LLMs, we find that encoding is nearly saturated in frontier models on our benchmark, with GPT-5 and Gemini-3 encoding 95--98% of facts」。结论和常见看法相反，摘要明确写出被推翻的是什么：「However, recall remains a major bottleneck: many errors previously attributed to missing knowledge instead stem from failures to access it」，并给出对研究方向的含义：「future gains may rely less on scaling and more on methods that improve how models utilize what they already encode」。这对应 0.70–0.84 一档的「rigorous evidence at real scale plus something reusable or surprising」和 Typical paper「a careful analysis whose conclusion is not what people assume」，以及权重项「scale and rigour (real models at meaningful size, multiple seeds/benchmarks …)」「findings that change common beliefs」。
+  - 摘要缺的是发布：WikiProfile 是新基准，但摘要没写会发布。这一项按「counts as absent」算没有。只缺这一项，按评分表本篇应在 0.70–0.74，0.66 **低于规则给的位置**。这和汇总原因 1 的说法（「写了规模和对照能到 0.70–0.74」）不符，是一个新情况。
+  - 我推测原因是 I 方向被 0.55–0.69 一档的 Typical paper「A sound method or benchmark with standard baselines and a few models」锚住了：本篇引入了一个新基准（WikiProfile），方向又是「评测与 Benchmark」，agent 按「基准」而不是按「分析」打分。依据是 I 方向在 15 个现行规则池子里的分布：相关 333 篇，≥0.70 只有 1 篇（01-29 的 2601.21165 FrontierScience，0.76），其余各池的 I 方向最高分是 0.67、0.66（5 个池子）、0.64（2 个）、0.62（3 个）、0.60、0.58（2 个）、0.56。证据多少不同的 I 方向论文都落在 0.66 附近：本批的 SkillsBench（87 个任务、18 种配置、「from 33.9% to 50.5%」）0.66，AGENTS.md（「does not generally improve task success rates, while increasing inference cost by over 20%」，没写模型名）0.67，本篇 0.66。
+  - 这和 H、J 两个方向的情况是同一类。15 个池子里 H 134 篇、I 333 篇、J 322 篇，共 789 篇，≥0.70 只有 4 篇：01-08 的 Constitutional Classifiers++（J 0.82，生产流量数字）、本批的 Boundary Point Jailbreaking（J 0.74，攻破已部署的分类器）、02-17 的 Obfuscation Atlas（J 0.70，见下一节）、FrontierScience（I 0.76，新基准）。0.70–0.84 一档里的「a careful analysis whose conclusion is not what people assume」在这 789 篇里没有一次单独把一篇论文抬过 0.70。同类的跨批次例子：07-27 的 2607.22925 Not All LLM Reasoning is Visible in the Chain-of-Thought（J 0.68）也写了「We evaluate 13 frontier language models」「accuracy improvements of up to 13 percentage points」「Claude Opus 4.5」，同样停在 0.68。
+  - 重要性来自摘要之外（原因 5）。论文池的 `authors` 是 Nitay Calderon、Eyal Ben-David、Zorik Gekhman、Eran Ofek、Gal Yona，打标签时看不到。我推测（依据是作者名单和我自己的背景知识，不是池子里的数据）这是 Google Research 的工作，Gekhman 此前有关于微调引入新知识与幻觉的研究，本篇是这条研究线的延续。
+  - 打标签这一批（b4，池子第 256–319 位）有 15 个不同分数，llm 的 20 个标签从 0.40 到 0.66，本篇是这一批 llm 的最高分，分布正常，不是原因 9 那种整批同分。
+- **对比（同批次排在它前面或同分的）**：
+  - 2602.13517 Think Deep, Not Just Long（F，0.68，第 3）：comment「Accepted to ICML 2026」，「Across four challenging mathematical and scientific benchmarks (AIME 24/25, HMMT 25, and GPQA-diamond) and a diverse set of reasoning-focused models (GPT-OSS, DeepSeek-R1, and Qwen3)」，提出一个可用的 Think@n。点名了模型和基准，有可复用的方法，没有具体数字；比本篇高 0.02。两篇都主张推翻一个直觉（长度不等于推理质量 / 错误不等于不知道），证据规模本篇更大（13 个模型、400 万条回答），分数反而低。我推测差别来自 F 方向的「reusable recipe」和 ICML 录用信息，依据是两篇摘要里其余可计分的证据本篇不少于它。
+  - 2602.14689 Exposing the Systematic Vulnerability of Open-Weight Models to Prefill Attacks（J，0.67，第 4）：「the largest empirical study to date of prefill attacks, evaluating over 20 existing and novel strategies across multiple model families」，没有模型名、没有数字，comment 只有页数。证据比本篇少，高 0.01。
+  - 2602.14111 Sanity Checks for Sparse Autoencoders（H，0.66，同分）：「SAEs recover only $9\%$ of true features despite achieving $71\%$ explained variance」「our baselines match fully-trained SAEs in interpretability (0.87 vs 0.90)」。同样是有数字、和流行看法相反的分析，同样停在 0.66。说明 0.66 是分析类论文的常见上限，不是本篇单独被打低。
+- **#82 新规则**：不变。llm v5 新增的三条：J 方向的「an attack or vulnerability demonstrated on deployed frontier products of named vendors」本篇不是攻击；「an engineering report of a model deployed in a named, widely used product」不适用；「Exception to "small models only"」本篇不是新架构。classify.md 的跨主题一句也不影响它。
+  - 顺带记一下本批 S1 的情况：S1 要的是「demonstrated on deployed frontier products of named vendors … with quantified real-world impact and responsible disclosure」。本批的 Boundary Point Jailbreaking 写了「succeeds against GPT-5's input classifier」「universal jailbreaks against Constitutional Classifiers」，是已部署产品上的攻击，但摘要没有量化影响的数字，也没写负责任披露，严格按条文不命中。它在旧规则下已经是 0.74。
+- **P7（分数分布检查）**：本池 757 篇按 64 篇一批重新切成 12 个子批次，每批 14–43 个标签、9–19 个不同分数，出现最多的一个分数最多占 36%（b5，22 个标签里 8 个 0.50）。**没有命中**。
+- **建议**：
+  1. 不改打分规则。可以考虑的写法是在 0.70–0.84 一档把「a careful analysis whose conclusion is not what people assume」写具体：「对 10 个以上当前模型（含点名的前沿模型）的分析，给出数字，并明确指出被推翻的通行解释：0.70–0.76」。误伤检查（15 个现行规则池子，llm 的 H / I / J 方向）：摘要写了 10 个以上模型、又点名了 GPT / Gemini / Claude 等前沿模型的有 15 篇，其中大多数是普通的领域基准（ThaiSafetyBench 0.55、MedMCP-Calc 0.46、Time Puzzles 0.52 等）。再加上「明确指出被推翻的通行解释」，摘要里写得出来的有 3 篇：本篇、2608.08634 Can Open-Weight Models Compete on Financial Text Comprehension?（I 0.52，「challenging the assumption that reasoning architectures or proprietary weights are a prerequisite」）、2607.22925 Not All LLM Reasoning is Visible（J 0.68，要靠 agent 判断）。金融文本那一篇是领域应用评测，会从 0.52 抬到 0.70，是误报。这条规则在 15 个池子里放进 3 篇，救回本篇和 2607.22925，误报 1 篇。救回的收益也小：本篇已经在前 15，抬到 0.70–0.74 仍够不着 0.75 的 `star_candidate`。所以不建议。
+  2. 值得记进汇总的是现象本身：H / I / J 三个分析类方向的上限和证据多少关系不大，评分表里「careful analysis」这条路实际上没有走通。以后再出现同类论文，可以直接引用这一条，不必逐篇分析。
+  3. 本篇在日常运行里会以第 8 名出现在那一期正文，⭐ 由主会话读全文决定。损失和 GDPO、Hot Mess 同类：少了一个 ⭐ 提名。它离切线只有 0.04，比 Hot Mess（0.06）更近。回顾刊用 `--must`，不受影响。
+
+### 2602.15763 GLM-5: from Vibe Coding to Agentic Engineering（批次 2026-02-17）——打分正确
+
+- **标签**：A（技术报告与模型发布），score 0.90，`star_candidate` true，star_why「旗舰模型报告，含DSA与异步Agent RL」。comment 为空，cats 为 cs.LG、cs.CL。
+- **排名**：相关 58 篇中第 1，第 2 名 0.72，切线 0.60。
+- **热度**：`src` 只有 `arxiv`。
+- **为什么打对了**：标题里的「GLM-5」和摘要的「a next-generation foundation model」「Building upon … its predecessor」让 agent 认出这是一个已知系列的旗舰模型报告，对上 0.85 一档的「A flagship model's technical report from a major lab」。摘要没写参数量，也没写发布权重，分数仍是 0.90，说明出处能从模型名认出来时，「没写的算没有」对技术报告没有压分。和 Step 3.5 Flash（0.82，写了规模但模型名不如 GLM 知名）对照，我推测模型系列的知名度在实际打分里起了作用。
+
+### 2602.15515 The Obfuscation Atlas: Mapping Where Honesty Emerges in RLVR with Deception Probes（批次 2026-02-17）——第 3 名、J 方向最高，0.70 不是摘要证据给的：没有模型、规模和数字，我推测 ICML Oral 的录用信息和「可用作训练信号」的结论抬了分
+
+- **标签**：J（安全与可靠性），score 0.70，`star_candidate` false。cats 为 cs.LG（主）、cs.AI；comment「Accepted at ICML 2026 (Oral presentation). 30 pages, 14 figures」；`code` 为空，摘要里也没有代码链接；`affiliation` 为空。只有 llm 一个标签。summary_zh 是「在真实编程环境中证明针对欺骗检测器训练会出现混淆，并给出结果分类」，没写「足够高的 KL 正则和检测器惩罚能得到诚实策略」这个结论。
+- **论文池里的是新版本**：comment 写着 ICML 2026 录用和 Oral。我推测 2026-02-17 当天日常入库看到的 v1 没有这条信息，依据是 ICML 2026 的录用结果在 2 月还没有公布（DFlash 一节是同样的情况）。v1 的摘要是否相同我没有核对（不联网）。
+- **排名**：
+  - llm 相关 58 篇（llm 标签 66 篇）中第 3，没有同分。纯按分数第 15 名（切线）0.60，**0.60 有 5 篇并列（第 12–16 名）**。本批 llm 有 16 个不同分数。
+  - 按 `select.py` 的配额（A、B、J、I、F、E、C 七个方向各取一篇），本篇是 J 方向最高分，靠方向配额入选。
+  - 本篇降到 0.62 会和池子更靠前的 2602.15799 The Geometry of Alignment Collapse（J，0.62，池子第 8 位；本篇第 95 位）同分，失去 J 的配额，但仍在补位阶段以第 9 名进入；降到 0.60 是第 14 名，仍在前 15；降到 0.58 掉出去。
+- **本批 llm 各方向最高分**：A 0.90（2602.15763 GLM-5，唯一的 `star_candidate`）、B 0.72（2602.15327 Prescriptive Scaling）、J 0.70（本篇）、B 0.68（Data Darwinism，HF 补充）、I 0.64、F 0.62、E 0.62、C 0.60、H 0.58、G 0.55、D 0.48。0.70 以上 3 篇。
+- **热度**：`src` 只有 `arxiv`，没有 HF / HN 信号。
+- **诊断**：
+  - 摘要没有一个可核对的规模证据。没有模型名、参数规模、数字，也没有代码或数据发布；实验写成「We construct a realistic coding environment where reward hacking via hardcoding test cases naturally occurs, and show that obfuscation emerges in this setting」和「Empirically, obfuscated activations arise from representation drift during RL」。按「evidence that is not stated (scale, baselines, release) counts as absent」，规模、基线、发布都算没有。汇总原因 1 的说法是「摘要没有规模和数字的论文，上限在 0.69 左右」，本篇是第一个反例。
+  - 摘要里能计分的是三点：结论推翻了一个顾虑（训练对抗欺骗检测器会不会只是教会模型躲检测器），并落到一个可操作的做法上：「Sufficiently high KL regularization and detector penalty can yield honest policies, establishing white-box deception detectors as viable training signals for tasks prone to reward hacking」，这对应权重项「clear, reusable recipes」和「findings that change common beliefs」；设定比前人真实：「Prior work has studied obfuscation only in artificial settings」；有理论：「we theoretically show this is expected for policy gradient methods」。这些是 0.70–0.84 一档「something reusable or surprising」的那一半，「rigorous evidence at real scale」那一半摘要没有。
+  - 录用信息有没有抬分，看三组对比：
+    - 同一话题、证据同样少的三篇 J 方向论文，分数正好按录用信息排列：01-30 的 2601.23086 Chain-of-thought obfuscation … can generalise to unseen tasks（没有录用信息，0.58）、01-30 的 Hot Mess（comment「ICLR 2026」，0.66）、本篇（ICML Oral，0.70）。三篇摘要都没有模型名和数字。
+    - 同批的 J 方向论文里，证据比本篇多的反而分低（见下方对比的 Intent Laundering）。
+    - 但录用信息在整体上没有被系统地用来加分。15 个现行规则池子里，llm 相关、comment 带 Oral 或 Spotlight 的 21 篇，分数中位数 0.55，≥0.70 的只有 2 篇，正好都在本批（本篇和 Prescriptive Scaling「ICML 2026 Oral」0.72），而且两篇在不同的打标签子批次（b1、b2），不是同一个 agent；带主会议录用、不带 Oral / Spotlight 的 325 篇中位数 0.52，≥0.70 只有 1 篇；没有录用信息的 1489 篇中位数 0.52。
+    - 我推测本篇的 0.70 是「可用作训练信号」的结论和 ICML Oral 一起抬起来的，两者的作用分不开。依据是上面第一组对比（同话题、同证据，按录用排列），以及「可操作的结论」是本篇和 2601.23086、Hot Mess 之间唯一的内容差别。如果 v1 没有录用信息，我推测当天的分数在 0.62–0.66 之间，仍是 J 方向最高或并列最高，仍进前 15；要掉到 0.58 才会出局。
+  - J 方向的情况比 Hot Mess 一节写的要复杂一点。15 个现行规则池子里 J 方向 322 篇，各池最高分是 0.82（01-08）、0.74（02-16）、0.70（本批）、0.68（07-27）、0.66（5 个池子）、0.64、0.62（3 个）、0.60（2 个）。0.70 以上的 3 篇里，Constitutional Classifiers++ 靠生产流量数字，Boundary Point Jailbreaking 靠攻破已部署的分类器，本篇靠的不是摘要里的证据。所以 J 方向「整体上不去」的结论仍然成立，本篇是例外，例外的原因很可能是回顾入库带来的录用信息。
+  - 重要性来自摘要之外（原因 5）。论文池的 `authors` 是 Mohammad Taufeeque、Stefan Heimersheim、Adam Gleave、Chris Cundy，打标签时看不到。我推测（依据是作者名单和我自己的背景知识）这是 FAR.AI 的工作；「训练对抗白盒检测器」是可扩展监督里讨论很多的问题，本篇给的是一个正面的结论。
+  - 打标签这一批（b1，池子第 64–127 位）有 11 个不同分数，llm 的 17 个标签从 0.40 到 0.70，本篇是这一批 llm 的最高分，分布正常。
+- **对比（同批次排在它前面或同分的，和别的批次同话题的论文）**：
+  - 2602.15327 Prescriptive Scaling（B，0.72，第 2）：comment「ICML 2026 Oral」，摘要有「5k existing and 2k newly evaluated model checkpoints」「out-of-distribution coverage error remains below 2%」「0.83 on IFEval and 0.54 on MATH Lvl 5」，并发布 Proteus-2k 数据集。规模、数字、发布齐全，同样是 ICML Oral，只比本篇高 0.02。按摘要证据，两篇的差距应该更大。
+  - 2602.16729 Intent Laundering（J，0.60，同方向）：comment「v2 preprint: updated with more models and a new dataset」，摘要点名「Gemini 3 Pro and Claude Sonnet 3.7/4」，有数字「ranging from 90.00% to 100.00%, under fully black-box access」，结论也和常见看法相反（「current adversarial safety datasets fail to faithfully represent real-world adversarial behavior」）。证据比本篇多，没有录用信息，低 0.10。
+  - 2602.15799 The Geometry of Alignment Collapse（J，0.62，同方向第二）：「We show that the prevailing explanation … offers false reassurance」，有理论（「quartic scaling law」），没有实验规模和数字，comment 只有页数。和本篇一样是理论加反常结论，没有录用信息，低 0.08。
+  - 2601.23086 Chain-of-thought obfuscation … can generalise to unseen tasks（01-30，J，0.58）：同样研究训练压力下的推理混淆，「obfuscation of CoT reasoning … also follows when we penalise only the model's final actions」，没有模型名、数字和录用信息。结论是警告，没有给出可用的做法，低 0.12。
+- **#82 新规则**：不变。llm v5 新增的 J 方向一条是「an attack or vulnerability demonstrated on deployed frontier products of named vendors … with quantified real-world impact and responsible disclosure」，本篇研究的是训练方法，不是对已部署产品的攻击；线上 A/B、小规模新范式两条也不适用。classify.md 的跨主题一句不影响它。本批 S1 的潜在命中只有 Intent Laundering（对 Gemini 3 Pro、Claude 的越狱，有成功率），但摘要没写负责任披露，严格按条文不命中。
+- **P7（分数分布检查）**：本池 340 篇按 64 篇一批重新切成 6 个子批次，每批 15–38 个标签、9–15 个不同分数，出现最多的一个分数最多占 35%（b3，23 个标签里 8 个 0.50）。**没有命中**。
+- **建议**：不改打分规则。
+  - 本篇的分数偏高，但方向是对的：它是本批 J 方向最值得看的论文，日常运行里以第 3 名出现在那一期正文，⭐ 由主会话读全文决定。
+  - 本篇说明的是回顾批次的读法：comment 里的录用信息（尤其是 Oral）可能抬了分，复盘回顾批次时，分数要当成日常运行的上限看。汇总文首已经有「回顾批次的分数可能高于当天日常入库会打出的分数」，文首举的例子是 2601.19092 TIRx（comment 带 ASPLOS 录用），可以把本篇加作第二个例子，并写明本篇有同话题对比作为依据。
+  - 不建议在回顾入库时去掉 comment 里的录用信息。全部 Oral / Spotlight 论文的分数并没有系统地偏高，去掉它对排序影响有限，而 comment 里同时有代码链接和页数，按句删除容易误删。
+  - summary_zh 没写「足够高的 KL 正则和检测器惩罚能得到诚实策略」，是第 6 次看到 summary_zh 漏掉论文最强的一点（本次复盘的第 2 次），支持 P8。
 
 ### 2603.05498 The Spike, the Sparse and the Sink: Anatomy of Massive Activations and Attention Sinks（批次 2026-03-05）——按规则打分正确，摘要没有模型、规模和数字；它在 9 篇 0.62 里排第一，进前 15 靠的是池子顺序，不是方向配额
 
@@ -365,6 +436,41 @@ P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息�
      - 局限：「strongest published method」由作者自己声称，agent 无法核对；本篇也没写硬件和模型，接受它和「evidence that is not stated counts as absent」有冲突，和 S4 的问题一样。另外本篇的 ICML 录用在 v1 里不存在，日常运行里条件中的「code released」也要看 v1 有没有代码链接。
   2. 不做 S7 损失也不大：本篇在日常运行里以第 1 名出现在那一期，⭐ 由主会话读全文决定；`star hints` 为空只是少一个提名。S7 的优先级应低于 S1–S4。
   3. summary_zh 没写「6 倍」和「比 EAGLE-3 高 2.5 倍」，是继 2608.09867、2611.34813、Hot Mess 之后第 4 次看到 summary_zh 漏掉论文最强的一点，支持 P8。
+
+### 2602.21548 DualPath: Breaking the Storage Bandwidth Bottleneck in Agentic LLM Inference（批次 2026-02-25）——打分正确
+
+- **标签**：B（推理服务），score 0.78，`star_candidate` true，star_why「解耦推理中KV-Cache存储I/O的瓶颈与双路径加载」。cats 只有 cs.DC，comment 为空，`affiliation` 为空。
+- **排名**：相关 22 篇中第 1，第 2 名 0.62，切线 0.48。
+- **热度**：`src` 只有 `arxiv`。
+- **为什么打对了**：摘要写了生产负载和量化结果：「Our evaluation on three models with production agentic workloads」「improves offline inference throughput by up to 1.87×」「improve online serving throughput by an average factor of 1.96× without violating SLO」，对上评分表的「production deployment」和「real-hardware numbers」。没有点名 GPU 型号，也没有和 vLLM / SGLang 比（对照是「our in-house inference system」），仍到了 0.78，所以 DFlash 一节「≥0.75 的 ai-infra 论文都点名了 GPU」不是硬条件，「生产负载」可以顶替。出处（DeepSeek，我推测，依据是 in-house 推理系统和 PD 分离架构的描述）打标签时看不到。
+
+### 2603.12201 IndexCache: Accelerating Sparse Attention via Cross-Layer Index Reuse（批次 2026-03-12）——本批第 2 名，0.68 是规则的正确执行：摘要有真实模型和加速倍数，但没写硬件、没和主流框架比、没有代码
+
+- **标签**：B（推理服务），score 0.68，`star_candidate` false。cats 为 cs.CL（主）、cs.LG；comment 为空；`code` 为空，摘要里也没有代码链接；`affiliation` 为空。只有 ai-infra 一个标签，没有 llm 标签。summary_zh 是「让 DeepSeek 稀疏注意力的多数层复用相邻层的 top-k 索引，减少 75% 的 indexer 计算（30B DSA 模型）」，没写「prefill 1.82 倍、decode 1.48 倍」这两个端到端加速数字。
+- **论文池里的版本**：comment 为空，摘要里没有录用或版本信息，看不出和 v1 有没有差别（不联网，没有核对）。
+- **排名**：
+  - ai-infra 相关 28 篇（标签 30 篇）中第 2。0.68 有 2 篇并列（第 2–3 名：本篇、2603.11504 LongFlow），本篇在池子第 35 位、LongFlow 在第 277 位，所以本篇拿走了 B 的方向名额。纯按分数第 15 名（切线）0.55，0.55 有 2 篇。
+  - 按 `select.py` 的配额（C、B、E、D、I、G、A 七个方向各取一篇），本篇靠方向配额入选；就算 LongFlow 排在前面，本篇也会在补位阶段以第 3 名进入。本篇降到 0.55 仍在前 15，降到 0.52 才会掉出去。**不存在进不进前 15 的问题**，问题只在没有 `star_candidate`：本批 ai-infra 没有一篇 ≥0.75，`star hints` 为空。
+- **本批 ai-infra 各方向最高分**：C 0.70（2603.11438 NCCLbpf）、B 0.68（本篇、LongFlow）、E 0.66（2603.11486 Quantized Inference for OneRec-V2）、D 0.64（2603.09229 Flash-KMeans，HF 补充）、I 0.58、G 0.57、A 0.55（OpenClaw-RL，HF 补充）、H 0.52。0.70 以上只有 NCCLbpf 一篇，0.75 以上 0 篇。
+- **热度**：`src` 只有 `arxiv`，没有 HF / HN 信号；历史批次没有热度快照，排序只按分数。
+- **诊断**：
+  - 摘要有真实模型和加速倍数：「Experimental results on a 30B DSA model show that IndexCache can remove 75% of indexer computations with negligible quality degradation, achieving up to 1.82$\times$ prefill speedup and 1.48$\times$ decode speedup compared to standard DSA」，以及「further confirmed by our preliminary experiments on the production-scale GLM-5 model」。对应 0.55–0.69 一档的「A complete system or kernel with real-hardware numbers and fair baselines, improving a known technique on a few models」。
+  - 离 0.70–0.84 一档差的是评分表的头两个权重项和「code released or a production deployment」。「measured on real hardware at meaningful scale (which GPUs, how many, which models)」：模型写了（30B DSA、GLM-5），GPU 型号和卡数没写。「fair baselines (compared against strong mainstream implementations such as vLLM, SGLang, TensorRT-LLM …)」：对照是「standard DSA」，也就是同一个注意力算法不做复用，摘要没写跑在哪个推理框架上。GLM-5 上的实验是「preliminary experiments」，不是部署；没有代码。按「evidence that is not stated (scale, baselines, release) counts as absent」，这几项都算没有。0.68 是 0.55–0.69 一档的上沿，是**规则的正确执行**，属于汇总的原因 1。
+  - 和 DFlash 一节的结论对照。那一节写的是「12 个池子里 ai-infra 0.75 以上一共只有这 4 篇，全部点名了 GPU 型号」。加上 2026-02-16、02-17、03-12 三个池子后，按现行规则入库的池子是 15 个，ai-infra 相关 437 篇，≥0.75 的是 5 篇：FlashAttention-4（0.88）、SlideSparse（0.78）、Joules（0.78）、FlashBoot（0.77），以及 02-16 的 2602.13692 ThunderAgent（0.78）。ThunderAgent 的摘要**没有点名 GPU**，它写的是「an LLM inference engine (e.g., vLLM) and a tool orchestrator (e.g., Kubernetes)」「1.5-3.6x throughput improvements in serving … compared to state-of-the-art inference systems」，并给出了 GitHub 链接。所以准确的说法是：5 篇 ≥0.75 都至少点名了 GPU 型号或主流框架之一（4 篇点名 GPU），而且都有对照的数字。本篇两样都没有，也没有代码，停在 0.68 和这个规律一致。
+  - 同一个规律在 0.68–0.72 之间也看得到：本批唯一 0.70 的 NCCLbpf 写了「Evaluations on 8x NVIDIA B300 GPUs」和对照「NCCL's default」，没有代码；15 个池子里 0.68 的 ai-infra 论文 11 篇，其中 8 篇（包括本篇）既没写 GPU 型号也没点名主流框架。
+  - 重要性来自摘要之外（原因 5）。论文池的 `authors` 是 Yushi Bai、Qian Dong、Ting Jiang、Xin Lv、Zhengxiao Du、Aohan Zeng，打标签时看不到。我推测（依据是作者名单、摘要里的「production-scale GLM-5」，以及第二天 02-17 池子里的 2602.15763 GLM-5 技术报告，llm A 0.90）这是 GLM 团队对自家生产模型注意力的优化；「DSA 是 production-grade solution」「在 GLM-5 上做了实验」这两句是摘要里离「production deployment」最近的地方，但都没写部署。
+  - 本篇没有 llm 标签。llm scope 的范围里有「architectures: attention variants」，本篇的 training-aware 版本要用蒸馏损失重新训练 indexer，改的是模型的注意力结构；同批的 2603.02188 Multi-Head Low-Rank Attention 同时打了 ai-infra B 0.62 和 llm C 0.62。我推测 agent 把本篇当成纯推理加速，依据是 summary_zh 只写了「减少 indexer 计算」。这接近原因 7（跨主题只打了一个标签），但影响不大：本批 llm 的切线是 0.62，C 方向最高 0.76，本篇在 llm 里大概也在切线附近。
+  - 打标签这一批（b0，池子第 0–63 位）有 17 个不同分数，ai-infra 的 6 个标签从 0.46 到 0.68，分布正常。
+- **对比（同批次排在它前面或同分的）**：
+  - 2603.11438 NCCLbpf（C，0.70，第 1）：「Evaluations on 8x NVIDIA B300 GPUs connected via NVLink」「80-130 ns overhead per tuner decision」「improves AllReduce throughput by up to 27% over NCCL's default」。点名了 GPU 型号和卡数，对照是主流库 NCCL，没有代码。提升幅度（27%）比本篇小，却高 0.02，差别正好在评分表要的「which GPUs, how many」和主流基线上。
+  - 2603.11504 LongFlow（B，0.68，同分）：「a custom kernel that fuses FlashAttention, importance estimation, and token eviction」「up to an 11.8 times throughput improvement with 80% KV cache compression」。没写模型、GPU 和对照框架，加速数字更大。两篇各缺一部分证据，同分是合理的。
+  - 2603.12118 Cornserve（B，0.66）：comment「CAIS 2026 Demo track | Open source at https://github.com/cornserve-ai/cornserve」，「Built on Kubernetes」「up to 3.81$\times$ higher throughput and 5.79$\times$ lower tail latency」。有代码、有框架，但没写模型和硬件，比本篇低 0.02。
+- **#82 新规则**：不变。ai-infra v6 新增的是编译器 / kernel 抽象一档（「an ML compiler, kernel DSL or layout / tiling abstraction that claims to match or beat vendor libraries … on two or more kinds of current hardware」）和权重项里对应的一句，本篇是注意力算法上的复用，不是编译器或 kernel 抽象，也没声称追平厂商库。classify.md 新增的跨主题一句（「A paper whose main experiments evaluate a topic's models … also belongs to that topic」）针对的是用别的主题的模型做评测对象的论文；本篇的研究对象就是 LLM 的注意力，我推测按新规则仍然只打 ai-infra，即使多一个 llm 标签，也不影响 ai-infra 这一期的分数和排名。未采纳的 S7（推理算法对最强同类方法 2 倍以上）也不命中：本篇对照的是不复用的 DSA 本身，加速 1.48–1.82 倍。
+- **P7（分数分布检查）**：本池 573 篇按 64 篇一批重新切成 9 个子批次，每批 15–58 个标签、11–18 个不同分数，出现最多的一个分数最多占 31%（b4，35 个标签里 11 个 0.50）。**没有命中**。
+- **建议**：不改打分规则。
+  - 本篇离 0.75 差的是 GPU、主流框架和代码三项，三项摘要里都没有；放宽任何一项都会和「没写的算没有」冲突，而且 15 个池子里 0.68 的 ai-infra 论文有 8 篇处在同样的位置，放宽会一起抬上去。
+  - 本篇在日常运行里会以第 2 名出现在那一期正文，⭐ 由主会话读全文决定。损失和 DFlash 同类：少了一个 ⭐ 提名。回顾刊用 `--must`，不受影响。
+  - summary_zh 没写 1.82 倍和 1.48 倍，是第 5 次看到 summary_zh 漏掉论文最强的一点，支持 P8。
 
 ### 2609.37693 FP64 Is All You Want, INT8 Is All You Need, FP4/6/8 Is All You Have（批次 2026-11-27）——分数基本合理：话题在范围边缘，证据也偏薄；热度加分不给补充论文对它没有影响
 
