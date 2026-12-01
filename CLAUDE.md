@@ -44,7 +44,7 @@ arXiv 不公布的日子（感恩节等）列在 `topics/_ingest.json` 的 `no_a
 2. **抓取**：`python3 pipeline/ingest.py fetch <batch> WORK`。退出码 3 表示 arXiv 候选少于 `min_candidates`（150），这一批多半还没公布（不在 `no_announce` 里的临时停发，或 API 还没更新）：跳过这个批次、不提 PR，在汇报里说明，下次再试；如果确认是 arXiv 的假期，把日期加进 `no_announce`（单独提一个 `chore/…` PR）。报错「returned 2000 results」表示某组分类的结果被截断了，不要继续，在汇报里说明。
 3. **分批**：`python3 pipeline/ingest.py split WORK` → `WORK/batches/b<i>.json`（每批 64 篇）。
 4. **打标签**：用 Workflow 并行跑 Sonnet subagent（每批一个，`model: 'sonnet'`）。每个 agent 读 `prompts/classify.md` 和 `prompts/scope/` 下所有范围说明，把每篇的 `{id, title_zh, summary_zh, affiliation, tags}` 组成一个 **JSON 数组**写到 `WORK/out/b<i>.json`（`tags` 是以主题 id 为键的对象），并用 python 校验 JSON。
-5. **合成论文池**：`python3 pipeline/ingest.py build <batch> WORK`。缺结果会直接报错，按提示补跑对应的批次；有 WARNING 时检查一下。
+5. **合成论文池**：`python3 pipeline/ingest.py build <batch> WORK`。缺结果会直接报错，按提示补跑对应的批次；某一批的分数几乎全是同一个值（「pile up on one value」，说明那个 agent 没有逐篇打分）也会报错，删掉提示里的 `WORK/out/b<i>.json` 补跑那一批；有 WARNING 时检查一下。
 6. **热度快照和热点榜**（每次运行做一次，不管处理了几个批次）：先 `python3 pipeline/heat.py`，再 `python3 pipeline/hot.py`（它打印的保送计划这里不用管，留给热点任务），和最后一个批次放在同一个 PR 里；没有批次时单独提一个 `daily/ingest/heat-<date>` 的 PR。热点榜在 `site/` 下，所以这个 PR 合并后会触发部署，确认部署成功。
 7. **提交**：按「提交约定」提 PR 并 squash merge。PR 描述写：批次、候选数（arXiv / 热门补充）、每个主题打上标签的篇数、热度快照的条数。
 

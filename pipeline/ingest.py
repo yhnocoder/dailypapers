@@ -152,6 +152,23 @@ def split(work):
     print(f"{(len(P) + k - 1) // k} batches of ≤{k}; write each result to WORK/out/b<i>.json as a JSON array")
 
 
+def flat_scores(scores):
+    """One agent that gave (almost) every paper of its batch the same score: it did not really score them."""
+    if len(scores) < 8:
+        return False
+    top = max(scores.count(x) for x in set(scores))
+    return len(set(scores)) <= 2 or top >= 0.6 * len(scores)
+
+
+def flat_batches(work):
+    found = []
+    for f in sorted(glob.glob(os.path.join(work, "out", "*.json"))):
+        scores = [float(t.get("score") or 0) for x in json.load(open(f)) for t in (x.get("tags") or {}).values()]
+        if flat_scores(scores):
+            found.append(f"{os.path.basename(f)} ({len(scores)} tags, values {sorted(set(scores))})")
+    return found
+
+
 def build(batch, work):
     A = json.load(open(os.path.join(work, "all.json")))
     out = {x["id"]: x for f in sorted(glob.glob(os.path.join(work, "out", "*.json"))) for x in json.load(open(f))}
@@ -159,6 +176,9 @@ def build(batch, work):
     missing = [p["id"] for p in A["papers"] if p["id"] not in out]
     if missing:
         sys.exit(f"{len(missing)} candidates have no tagging result, e.g. {missing[:3]}")
+    flat = flat_batches(work)
+    if flat:
+        sys.exit("scores of one tagging batch pile up on one value, re-run it: " + "; ".join(flat))
     papers, warn = [], []
     known = recent_pool_ids(batch)
     dup = [p["id"] for p in A["papers"] if p["src"][0] != "arxiv" and p["id"] in known]

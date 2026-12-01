@@ -42,7 +42,7 @@
 
 改 `prompts/scope/*.md` 或 `prompts/classify.md` 的建议，要读者同意后才做，并升级 `rules_version`。每条都在已分析的批次里做过误伤检查，细节见各篇。
 
-**已采纳（2026-12-01，读者同意）**：S1–S5 和 P2、P3。`rules_version` 升级为 llm v5、ai-infra v6、vlm / diffusion / embodied v5、search-rec v7（`classify.md` 对所有主题生效）。这之前入库的批次（包括 1 月的 5 个回顾批次）是旧规则打的分，复盘时照旧规则分析；之后入库的批次要检查这几条有没有按预期生效、有没有放进误报。S6 和 P1、P4–P6 暂不做。P7、P8 是之后加的，还没问读者。
+**已采纳（2026-12-01，读者同意）**：S1–S5 和 P2、P3。`rules_version` 升级为 llm v5、ai-infra v6、vlm / diffusion / embodied v5、search-rec v7（`classify.md` 对所有主题生效）。这之前入库的批次（包括 1 月的 5 个回顾批次）是旧规则打的分，复盘时照旧规则分析；之后入库的批次要检查这几条有没有按预期生效、有没有放进误报。S6 和 P1、P4–P6 暂不做。P7 随后也采纳了（`ingest.py build` 遇到这种子批次直接报错，要求补跑），P8 暂不做。
 
 P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息（2026-01-30 的 llm 相关 158 篇里 40 篇有），用会议做次级信号会让回顾批次和日常批次不一致。
 
