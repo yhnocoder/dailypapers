@@ -1,5 +1,5 @@
 #!/bin/bash
-# ingest_pr.sh <batch> "<target papers note>"  : build pool from WORK, commit on daily/ingest/<batch>, PR, squash merge
+# ingest_pr.sh <batch> "<target papers note>"  : build pool from WORK, mark retro_plan pool, commit on daily/ingest/<batch>, rebase main, PR, squash merge
 set -e
 B=$1; NOTE=$2
 S=${SCRATCH:?set SCRATCH to the session scratchpad directory}
@@ -26,6 +26,7 @@ PY
 )
 WARN=$(echo "$OUT" | grep -c WARNING || true)
 cat > $S/pr_ingest.md <<MD
+${PR_HEAD:-}
 ## 入库 $B（回顾批次）
 
 为 2026 年重要论文的回顾刊补的历史批次，本批的目标论文：$NOTE。
@@ -34,16 +35,20 @@ $STATS
 - build ${WARN} 条 WARNING
 - 历史批次不做热度快照和热点榜。
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
+${PR_FOOT:-🤖 Generated with [Claude Code](https://claude.com/claude-code)}
 MD
-git add data/papers/$B.json
+python3 pipeline/retro/plan_status.py pool $B
+git add data/papers/$B.json data/retro_plan.json
 git commit -q -m "入库 $B（回顾）
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
-git -c push.negotiate=true push -q -u origin daily/ingest/$B 2>&1 | grep -v '^remote:' || true
+. pipeline/retro/rebase_main.sh
+rebase_main "python3 pipeline/retro/plan_status.py pool $B"
+git -c push.negotiate=true push -q --force-with-lease -u origin daily/ingest/$B 2>&1 | grep -v '^remote:' || true
 N=$(gh api repos/yhnocoder/dailypapers/pulls -f title="入库 $B（回顾）" -f head=daily/ingest/$B -f base=main -F body=@$S/pr_ingest.md --jq .number)
+assign_pr $N
 gh api -X PUT repos/yhnocoder/dailypapers/pulls/$N/merge -f merge_method=squash -f commit_title="入库 $B（回顾） (#$N)" -f commit_message="回顾批次的论文池。
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" --jq '"merged PR '$N': \(.merged)"'
 git checkout -q main && git pull -q origin main
-cat $S/pr_ingest.md | sed -n 5,9p
+cat $S/pr_ingest.md | grep '^- '
