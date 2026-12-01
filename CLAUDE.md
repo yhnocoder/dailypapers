@@ -44,7 +44,7 @@ arXiv 不公布的日子（感恩节等）列在 `topics/_ingest.json` 的 `no_a
 2. **抓取**：`python3 pipeline/ingest.py fetch <batch> WORK`。退出码 3 表示 arXiv 候选少于 `min_candidates`（150），这一批多半还没公布（不在 `no_announce` 里的临时停发，或 API 还没更新）：跳过这个批次、不提 PR，在汇报里说明，下次再试；如果确认是 arXiv 的假期，把日期加进 `no_announce`（单独提一个 `chore/…` PR）。报错「returned 2000 results」表示某组分类的结果被截断了，不要继续，在汇报里说明。
 3. **分批**：`python3 pipeline/ingest.py split WORK` → `WORK/batches/b<i>.json`（每批 64 篇）。
 4. **打标签**：用 Workflow 并行跑 Sonnet subagent（每批一个，`model: 'sonnet'`）。每个 agent 读 `prompts/classify.md` 和 `prompts/scope/` 下所有范围说明，把每篇的 `{id, title_zh, summary_zh, affiliation, tags}` 组成一个 **JSON 数组**写到 `WORK/out/b<i>.json`（`tags` 是以主题 id 为键的对象），并用 python 校验 JSON。
-5. **合成论文池**：`python3 pipeline/ingest.py build <batch> WORK`。缺结果会直接报错，按提示补跑对应的批次；有 WARNING 时检查一下。
+5. **合成论文池**：`python3 pipeline/ingest.py build <batch> WORK`。缺结果会直接报错，按提示补跑对应的批次；某一批的分数几乎全是同一个值（「pile up on one value」，说明那个 agent 没有逐篇打分）也会报错，删掉提示里的 `WORK/out/b<i>.json` 补跑那一批；有 WARNING 时检查一下。
 6. **热度快照和热点榜**（每次运行做一次，不管处理了几个批次）：先 `python3 pipeline/heat.py`，再 `python3 pipeline/hot.py`（它打印的保送计划这里不用管，留给热点任务），和最后一个批次放在同一个 PR 里；没有批次时单独提一个 `daily/ingest/heat-<date>` 的 PR。热点榜在 `site/` 下，所以这个 PR 合并后会触发部署，确认部署成功。
 7. **提交**：按「提交约定」提 PR 并 squash merge。PR 描述写：批次、候选数（arXiv / 热门补充）、每个主题打上标签的篇数、热度快照的条数。
 
@@ -87,11 +87,11 @@ arXiv 不公布的日子（感恩节等）列在 `topics/_ingest.json` 的 `no_a
 
 ## 热点流程
 
-页面上每一期的「今日热点」分 HF 和 HN 两榜，各显示前 10，读的是 `site/data/hot/<date>.json`（取这一期当天或之后最近的一份）。热点按**新增**算：这次热度快照比上一次多出来的 HF 点赞数、HN 分数，不看累计，也不管论文是哪天发布的；HN 至少新增 `heat.hn_min_points` 分才上榜，凑不满就少显示。每榜留一个位置给连续上榜的论文：最近 `hot.reign_snapshots` 次快照都有新增、累计最高的那篇排在第一行，显示「连续 N 天」。参数在 `topics/_ingest.json` 的 `hot` 里。
+页面上每一期的「今日热点」分 HF 和 HN 两榜，各显示前 10，读的是 `site/data/hot/<date>.json`（取这一期当天或之后最近的一份）。热点按**新增**算：这次热度快照比上一次多出来的 HF 点赞数、HN 分数，不看累计，也不管论文是哪天发布的；HN 至少新增 `heat.hn_min_points` 分、HF 至少新增 `heat.hf_min_upvotes` 个赞才上榜，凑不满就少显示。每榜留一个位置给连续上榜的论文：最近 `hot.reign_snapshots` 次快照都有新增、累计最高的那篇排在第一行，显示「连续 N 天」。参数在 `topics/_ingest.json` 的 `hot` 里。
 
 榜上的论文有三种去处：已经入选某一期的，点了去那一期；在论文池里、属于我们某个主题、但当时没入选的，由本任务保送进它所属的那一期；不属于任何主题的，只链接到 arXiv。保送复用 Boost 的工具，区别只是请求来自热点榜而不是读者。
 
-1. **榜单和保送计划**：`python3 pipeline/hot.py`。它重写当天的榜单，并每行打印一个要保送的请求 `{"topic", "key", "id", "level", "why", "title"}`：每榜前 10 里从上往下第一篇属于我们的主题、还没有 ⭐ 的是 `star`，其余没入选的是 `shown`。每榜的 ⭐ 一天只选一次，选中的论文记在榜单文件的 `picked` 里，重跑不会再往下选。没有请求就跳到第 4 步。
+1. **榜单和保送计划**：`python3 pipeline/hot.py`。它重写当天的榜单，并每行打印一个要保送的请求 `{"topic", "key", "id", "level", "why", "title"}`：每榜前 10 里从上往下第一篇属于我们的主题、还没有 ⭐ 的是 `star`（连续上榜的那一行不参与），其余没入选的是 `shown`。每榜的 ⭐ 一天只选一次，选中的论文记在榜单文件的 `picked` 里，重跑不会再往下选。没有请求就跳到第 4 步。
    - 没有当天的热度快照（入库没跑或失败）时它会报错：先运行 `python3 pipeline/heat.py`，再重跑。
 2. **按期分组保送**：分组和工作目录见「保送任务」，每组按「Boost 流程」第 3–8 步做（`prepare`、中文摘要、精读与全文翻译、重写导读、`apply`、本地检查）。不同之处：
    - `prepare` 不带 `--issue`、`--comment`；`--note-file` 里只写 `why`（如「今日热点：HF +124」），它说明这篇为什么被提上来，不是读者的想法，精读不用回应它。

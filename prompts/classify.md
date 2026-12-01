@@ -2,7 +2,7 @@
 
 Each paper in the pool is read once and tagged for every topic it belongs to. Before tagging, read every scope file in `prompts/scope/` (search-rec, ai-infra, llm, vlm, diffusion, embodied): each defines, for its topic, what is relevant, the direction codes, how to score, and when to set `star_candidate`.
 
-A paper can belong to several topics (e.g. a GPU vector index → search-rec and ai-infra; a GUI agent → vlm and llm). Tag every topic whose scope says TRUE; tag none if it fits no topic. Judge each topic independently against its own scope and scoring scale.
+A paper can belong to several topics (e.g. a GPU vector index → search-rec and ai-infra; a GUI agent → vlm and llm). Tag every topic whose scope says TRUE; tag none if it fits no topic. A paper whose main experiments evaluate a topic's models (e.g. testing video generation models as visual reasoners) also belongs to that topic, even when its own method sits in another. Judge each topic independently against its own scope and scoring scale.
 
 ## Chinese writing (all Chinese fields)
 - Chinese text uses full-width Chinese punctuation（，。：；！？（）“”）; numbers, English words and formulas keep half-width characters. Never write a half-width comma or period between Chinese characters.

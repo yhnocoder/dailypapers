@@ -9,16 +9,18 @@ then prints the boosts the hot run should make (one JSON object per line, as iss
 
 Hot = gain, not total: a paper with 500 HN points would otherwise sit on top for two weeks. A paper's
 gain is its HF upvotes (or the HN points of all its stories) now minus those of the previous snapshot;
-what the previous snapshot does not have counts from 0. HN needs a gain of `heat.hn_min_points`.
+what the previous snapshot does not have counts from 0. HN needs a gain of `heat.hn_min_points`, HF of
+`heat.hf_min_upvotes`.
 One slot per board goes to the paper that keeps being discussed (`reign`): the highest total among the
-papers that gained in each of the last `hot.reign_snapshots` snapshots. It leads the board.
+papers that gained in each of the last `hot.reign_snapshots` snapshots. It leads the board, but never takes
+the board's ⭐: a long streak of small gains is not today's news.
 
 Every paper gets a `home` when the site has a place for it:
   shown in an issue                → that issue (preferring the one where it is a ⭐)
   in the pool, tagged for a topic  → the issue of that topic that covers its batch, once it is published;
                                      there it is folded or not listed, and a boost brings it in
   otherwise                        → no home: the board links to arXiv
-The boosts: per board, the highest paper of the top `hot.show` that belongs to a topic and has no ⭐
+The boosts: per board, the highest paper of the top `hot.show` (the reigning row aside) that belongs to a topic and has no ⭐
 becomes a ⭐ (picked once per day and kept in the board file as `picked`); the other papers of the top
 that are not shown yet become shown. Run it again after the boosts are applied, so that the boards link
 to the boosted papers; that run prints no boosts.
@@ -147,7 +149,7 @@ def main():
     cfg = {**DEFAULTS, **ing.get("hot", {})}
     snaps = snapshots(a.date)
     day, since = snaps[-1][0], (snaps[-2][0] if len(snaps) > 1 else None)
-    boards = {"hf": board("hf", snaps, cfg, 1), "hn": board("hn", snaps, cfg, ing["heat"].get("hn_min_points", 10))}
+    boards = {"hf": board("hf", snaps, cfg, ing["heat"].get("hf_min_upvotes", 1)), "hn": board("hn", snaps, cfg, ing["heat"].get("hn_min_points", 10))}
     ids = {r["id"] for rows in boards.values() for r in rows}
     pl, pub = pool(), published(ids)
     topics = {t["id"]: t for t in load(os.path.join(ROOT, "site", "data", "topics.json"))["topics"]}
@@ -163,7 +165,7 @@ def main():
             r.pop("hn_title", None)
             if not target or n >= cfg["show"]:
                 continue
-            if src not in picked and not r.get("star"):
+            if src not in picked and not r.get("star") and not r.get("reign"):
                 picked[src] = r["id"]
             level = "star" if picked.get(src) == r["id"] else "shown"
             if r.get("star") or (level == "shown" and "home" in r):
