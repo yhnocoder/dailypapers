@@ -66,18 +66,22 @@ def get_json(url, tries=4):
 ARXIV_ID = re.compile(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})", re.I)
 
 
-def recent_pool_ids(days=30):
-    ids, cut = set(), (date.today() - timedelta(days=days)).isoformat()
+def recent_pool_ids(batch, days=30):
+    """Papers already in a pool of the `days` before the batch (not later ones: an older batch
+    ingested afterwards must not lose a paper because a newer pool picked it up as a hot extra)."""
+    ids, cut = set(), (date.fromisoformat(batch) - timedelta(days=days)).isoformat()
     for d in pool_dates():
-        if d >= cut:
+        if cut <= d < batch:
             ids |= {p["id"] for p in json.load(open(os.path.join(POOL, d + ".json")))["papers"]}
     return ids
 
 
 def hot_extras(batch):
     """arXiv ids that are on HF Daily (batch day and the day before) or were posted to HN in the
-    last 2 days with at least `heat.hn_min_points` points (most arXiv links on HN get no attention).
-    They are added to the pool even if outside our categories or from older batches."""
+    2 days before the batch was read with at least `heat.hn_min_points` points (most arXiv links on
+    HN get no attention). They are added to the pool even if outside our categories or from older batches.
+    The HN window ends now for the current batch and the morning after the announcement for an older
+    one, so a batch ingested months later gets what was hot then, not what is hot today."""
     min_points = cfg()["heat"].get("hn_min_points", 10)
     b = date.fromisoformat(batch)
     found = {}
@@ -87,10 +91,11 @@ def hot_extras(batch):
                 found.setdefault(x["paper"]["id"], set()).add("hf")
         except Exception as e:
             print(f"HF daily {d}: {e}", file=sys.stderr)
-    since = int(time.time()) - 2 * 86400
+    until = min(int(time.time()), int(datetime(b.year, b.month, b.day, 6, tzinfo=ET).timestamp()) + 86400)
+    since = until - 2 * 86400
     try:
         q = urllib.parse.urlencode({"query": "arxiv.org", "tags": "story", "hitsPerPage": 1000,
-                                    "numericFilters": f"created_at_i>{since}"})
+                                    "numericFilters": f"created_at_i>{since},created_at_i<={until}"})
         for h in get_json(f"https://hn.algolia.com/api/v1/search_by_date?{q}")["hits"]:
             m = ARXIV_ID.search(h.get("url") or "")
             if m and (h.get("points") or 0) >= min_points:
@@ -114,7 +119,7 @@ def fetch(batch, work):
             papers.setdefault(p["id"], p)
     n_arxiv = len(papers)
     extras = hot_extras(batch)
-    known = recent_pool_ids()
+    known = recent_pool_ids(batch)
     missing = [i for i in extras if i not in papers and i not in known]
     for i in range(0, len(missing), 50):
         for p in query("", id_list=",".join(missing[i:i + 50])):

@@ -655,11 +655,11 @@ const art=p=>`<article class="art rv" id="p-${esc(p.id)}"><h3>${esc(p.title_zh)}
   <p class="x">${rich(p.abstract_zh)}</p>${en(p)}</article>`;
 
 const DAYS=new Map();
-/* 今日热点（pipeline/hot.py）：每次热度快照一份，取这一期当天或之后最近的那份 */
+/* 今日热点（pipeline/hot.py）：每次热度快照一份，取这一期当天或之后最近的那份，相差超过 7 天就不显示 */
 let HOTIDX=null;const HOTS=new Map();
 const getHot=async key=>{
   HOTIDX=HOTIDX||fetch('data/hot/index.json').then(r=>r.ok?r.json():{dates:[]}).catch(()=>({dates:[]}));
-  const ds=(await HOTIDX).dates||[],dt=[...ds].reverse().find(v=>v>=key)||ds[0];if(!dt)return null;
+  const ds=(await HOTIDX).dates||[],dt=[...ds].reverse().find(v=>v>=key)||ds[0];if(!dt||Math.abs(new Date(dt)-new Date(key))>7*864e5)return null;/* 回顾的旧期没有当时的榜单 */
   if(!HOTS.has(dt))HOTS.set(dt,fetch(`data/hot/${encodeURIComponent(dt)}.json`).then(r=>r.ok?r.json():null).catch(()=>null));
   return HOTS.get(dt)};
 const getDay=async(t,dt)=>{const k=t+'/'+dt;if(!DAYS.has(k)){const r=await fetch(`data/${encodeURIComponent(t)}/${encodeURIComponent(dt)}.json`);if(!r.ok)throw 0;DAYS.set(k,await r.json())}return DAYS.get(k)};
