@@ -90,7 +90,7 @@ def main(topic_path, work, *args):
            "others": [x["id"] for x in rel if x["id"] not in shown],
            "star_hint": [x["id"] for x in pick if x["star"]]}
     if forced:
-        sel["must"] = forced
+        sel["must"] = {i: forced[i] for i in must}
     os.makedirs(work, exist_ok=True)
     json.dump(sel, open(os.path.join(work, "selection.json"), "w"), ensure_ascii=False, indent=1)
     json.dump([{k: x[k] for k in ("id", "title", "abstract")} for x in pick],
