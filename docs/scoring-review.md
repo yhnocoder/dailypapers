@@ -10,25 +10,25 @@
 - **回顾批次拿到的是论文的最新版本**。回顾入库时 arXiv 返回的是当前的标题、摘要和 comment，不是 v1。2601.19092 的 comment 已经写着「Accepted to ASPLOS 2027」，标题也是改过的 TIRx。所以回顾批次的分数可能高于当天日常入库会打出的分数，标题改过的论文（2601.19092、2604.17172）尤其要注意。
 - **热度快照从 2026-11-26 才开始存**。在这之前就涨完的论文，热点榜上看不到它们的新增。
 
-## 汇总（截至 2026-12-01，已分析 9 个批次、14 篇）
+## 汇总（截至 2026-12-01，已分析 10 个批次、16 篇）
 
 | | 篇数 | 论文 |
 |---|---|---|
-| 回顾刊点名 | 6 | GDPO 2601.05242、Engram 2601.07372、TIRx 2601.19092、Kimi K3 2607.24653、2608.09867、BDH-CQ 2608.09888 |
+| 回顾刊点名 | 8 | GDPO 2601.05242、Engram 2601.07372、TIRx 2601.19092、Embedding 缩放 2601.21204、Joules 2601.22076、Kimi K3 2607.24653、2608.09867、BDH-CQ 2608.09888 |
 | 读者 boost | 1 | Copilot 行内编辑 2611.33314 |
 | 热点保送 | 7 | Stable GDN-2 2611.34051、FP64 2609.37693、Solve Vision with Code 2611.34813、ProxyGenBench 2611.34457、StateWeaver 2611.34290、Boundary-Aware 2611.32238、Motion Mamba 2.0 2611.29897 |
-| 打分正确（≥0.75 且提名 ⭐） | 2 | Kimi K3（0.95）、Engram（0.86） |
-| 进了前 N，但没有 ⭐ 提名 | 3 | GDPO（0.62，第 7）、TIRx（0.66，第 4）、Copilot（0.65，第 4） |
+| 打分正确（≥0.75 且提名 ⭐） | 3 | Kimi K3（0.95）、Engram（0.86）、Joules（0.78） |
+| 进了前 N，但没有 ⭐ 提名 | 4 | Embedding 缩放（0.74，第 3）、GDPO（0.62，第 7）、TIRx（0.66，第 4）、Copilot（0.65，第 4） |
 | 落在切线上、靠同分顺序才进 | 1 | 2608.09867（0.60） |
 | 低于切线 | 6 | BDH-CQ、Stable GDN-2、Solve Vision with Code、ProxyGenBench、StateWeaver、Boundary-Aware |
 | 低于 `min_score`（未收录） | 1 | Motion Mamba 2.0（0.40） |
 | 全部入选（相关篇数少于上限） | 1 | FP64（0.48，9 篇全入选） |
 
-14 篇里，按**现行规则**算打分本身有问题的不多：ProxyGenBench、StateWeaver、Boundary-Aware、FP64、Stable GDN-2、GDPO、BDH-CQ 都是摘要里没写出评分表要的证据，按规则就是这个分。问题集中在三处：评分表缺某些价值维度；摘要之外的信号（出处、热度、后续采用）在打标签时看不到；出刊和热点榜的机制。
+16 篇里，按**现行规则**算打分本身有问题的不多：ProxyGenBench、StateWeaver、Boundary-Aware、FP64、Stable GDN-2、GDPO、BDH-CQ 都是摘要里没写出评分表要的证据，按规则就是这个分。问题集中在三处：评分表缺某些价值维度；摘要之外的信号（出处、热度、后续采用）在打标签时看不到；出刊和热点榜的机制。
 
 ### 原因（一篇可能有多个）
 
-1. **0.70 以上要求摘要写出规模、强基线和数字，没写的按没有算**（GDPO、TIRx、Copilot、2608.09867、BDH-CQ）。各主题实际上只有一类论文能稳定到 0.70+：LLM 是大厂技术报告和大规模实验（Engram 27B、等参数等 FLOPs 基线，0.86；Constitutional Classifiers++ 有生产流量数字和 1,700 小时红队，0.82），AI Infra 是超过 vLLM / Megatron 类基线的系统（2026-01-08、01-27 两批 44 篇相关论文 0 篇 ≥0.75）。原先写的「除了技术报告基本够不着」不准确，准确的说法是：摘要没有规模和数字的论文，上限在 0.69 左右。GDPO 摘要里没有一个模型名、规模或数字，只和 GRPO 比；TIRx 没写硬件、没点名厂商库。这条规则本身合理，问题在于摘要笼统的好论文和摘要笼统的普通论文在入库时分不开。
+1. **0.70 以上要求摘要写出规模、强基线和数字，没写的按没有算**（GDPO、TIRx、Copilot、2608.09867、BDH-CQ）。各主题实际上只有一类论文能稳定到 0.70+：LLM 是大厂技术报告和大规模实验（Engram 27B、等参数等 FLOPs 基线，0.86；Constitutional Classifiers++ 有生产流量数字和 1,700 小时红队，0.82），AI Infra 是超过 vLLM / Megatron 类基线的系统（2026-01-08、01-27 两批 44 篇相关论文 0 篇 ≥0.75）。原先写的「除了技术报告基本够不着」不准确，准确的说法是：摘要没有规模和数字的论文，上限在 0.69 左右；写了规模和对照能到 0.70–0.74（2601.21204、2601.21571），再写出具体数字才过 0.75。GDPO 摘要里没有一个模型名、规模或数字，只和 GRPO 比；TIRx 没写硬件、没点名厂商库。这条规则本身合理，问题在于摘要笼统的好论文和摘要笼统的普通论文在入库时分不开。
 2. **分数扎堆，切线附近的排序是随意的**（2608.09867；v1 批次普遍）。2026-08-10 第 15 名落在 16 篇 0.60 里；v1 的 11-25 批次 LLM 79 篇只有 6 个不同分数，VLM 73 篇并列 0.50。#42 加了「两位小数」后，11-27、11-30 的 LLM 不同分数有 13 个、11 个，已经缓解。
 3. **评分表不惩罚新架构，但新架构只有在大规模、强基线下才拿得到高分**（BDH-CQ；对照 Engram、Gecko 0.72）。150M、一个榜单的新范式直接命中「small models only」。把训练失败追到机制的诊断类论文（Stable GDN-2）也没有对应的项。
 4. **某些价值维度不在评分表里**：对已部署前沿产品的攻击（2608.09867）、具名产品的线上 A/B（Copilot；AI Infra 的表有「production deployment」，LLM 的没有）、编译器的跨后端通用和追平厂商库（TIRx）。
@@ -100,6 +100,14 @@
 - **热度**：`src` 只有 `arxiv`。
 - **为什么打对了**：摘要把评分表要的规模和严谨性都写成了可核对的话：「we scale Engram to 27B parameters」「superior performance over a strictly iso-parameter and iso-FLOPs MoE baseline」，还有一条缩放律（「we uncover a U-shaped scaling law」）和一长串具体数字（「MMLU +3.4」「BBH +5.0」「Multi-Query NIAH: 84.2 to 97.0」）。没有出处、没有代码，照样拿到 0.86。
 - **和原因 3 的关系**：BDH-CQ 和这篇都是「新架构 / 新范式」，评分表里都没有「新颖性」这一项。差别在规模和基线：Engram 有 27B 和等参数等 FLOPs 的对照，BDH-CQ 是 150M、一个榜单。所以原因 3 更准确的说法是：评分表不惩罚新架构，但新架构只有在大规模、强基线下才拿得到高分，小规模的新范式没有出路。同批的 2601.06463 Gecko（C，0.72）也是非技术报告的架构论文拿到 0.70+。
+
+### 2601.21204 Scaling Embeddings Outperforms Scaling Experts in Language Models（批次 2026-01-29）——差 0.01 没到 ⭐ 提名线
+
+- **标签**：C（架构），score 0.74，`star_candidate` false。cats 为 cs.CL、cs.AI、cs.LG，comment 为空，没有代码链接，`affiliation` 为空。
+- **排名**：相关 164 篇中第 3（和 2601.21571 token 级数据过滤并列 0.74），C 方向第一，切线（第 15 名）0.62。本批唯一的 `star_candidate` 是 0.76 的 FrontierScience。
+- **热度**：`src` 只有 `arxiv`。
+- **诊断**：摘要有规模（「LongCat-Flash-Lite, a 68.5B parameter model with ~3B activated trained from scratch」「allocating over 30B parameters to embeddings」）和对照（「surpasses parameter-equivalent MoE baselines」），所以到了 0.70–0.84 一档。离 0.75 差的是可核对的数字和发布：结论写成「we identify specific regimes where embedding scaling achieves a superior Pareto frontier」「exceptional competitiveness … particularly in agentic and coding domains」，没有一个基准分数或加速倍数，也没写发布权重。和同一条研究线的 Engram（0.86）比，Engram 的摘要列了「MMLU +3.4」「BBH +5.0」等具体数字和「iso-parameter and iso-FLOPs」对照。出处也看不到：LongCat 是美团的模型系列（我推测，依据是模型名，池子里没有作者和单位），属于原因 5。
+- **结论**：按现行规则是正确执行，入选不受影响，⭐ 由主会话读全文后决定。它说明原因 1 的边界：摘要写了规模和对照就能到 0.70+，再写出具体数字才过 0.75。同批 A 以外到 0.70+ 的还有 2601.21571（B，0.74）、2601.20802（F，0.70），这一批非技术报告的论文并没有被压在 0.69 以下。
 
 ### 2607.24653 Kimi K3: Open Frontier Intelligence（批次 2026-07-27）——打分正确
 
@@ -224,6 +232,12 @@
      - 局限：TIRx 的摘要没有点名硬件和厂商库。如果条件写成「点名的厂商库、点名的硬件」，这一篇反而救不回来；如果接受「vendor-level … across GPUs and AI accelerators」这种没有数字的说法，又和「evidence that is not stated counts as absent」冲突，可能被宣传性摘要利用。我倾向于接受「明确声称追平厂商库 + 两类以上硬件 + 系统会议录用或开源」，三个条件里后两个可以核对。
   2. 即使不改规则，这一篇在日常运行里也会以第 4 名出现在那一期里，⭐ 由主会话读全文后决定；`star hints` 只是参考。所以它的损失比 2608.09867、BDH-CQ 小，修规则的优先级可以排在它们后面。
   3. 回顾入库拿到的是最新版本的元数据（新标题、录用信息），这会让回顾刊的分数系统性地偏高于当天的日常入库。复盘时应把这一点算进去；要比较「当天会怎么打」，需要 v1 的摘要。
+
+### 2601.22076 Where Do the Joules Go? Diagnosing Inference Energy Consumption（批次 2026-01-29）——打分正确
+
+- **标签**：I，score 0.78，`star_candidate` true，star_why「46模型1858配置H100/B200能耗实测，榜单开源」。cats 为 cs.LG、cs.DC；comment 给出公开的 ML.ENERGY Leaderboard 链接；`affiliation` 为空。
+- **排名**：相关 30 篇中第 1，第 2 名 0.72（FP8-RL），切线 0.50。是 AI Infra 已分析的三个回顾批次里第一篇 ≥0.75 的论文。
+- **为什么打对了**：摘要把规模、真实硬件和数字都写了：「46 models, 7 tasks, and 1,858 different configurations on NVIDIA H100 and B200 GPUs」「LLM task type can lead to 25× energy differences」「GPU utilization differences can result in 3–5× energy differences」，comment 里有公开的榜单。这正是评分表要的「rigorous evidence at real scale plus something reusable」。
 
 ### 2609.37693 FP64 Is All You Want, INT8 Is All You Need, FP4/6/8 Is All You Have（批次 2026-11-27）——分数基本合理：话题在范围边缘，证据也偏薄；热度加分不给补充论文对它没有影响
 
