@@ -2,7 +2,7 @@
 
 研究对象有两类：回顾刊里读者点名的 2026 年重要论文（`data/retro_plan.json`），和日常运行中读者 boost、热点榜保送的论文（`data/boosts.jsonl`）。数据来源：论文池 `data/papers/<batch>.json`（打标签的 Sonnet 只看到标题、分类、comment、摘要，看不到作者）、`prompts/scope/<topic>.md`、`pipeline/select.py` 的排序规则、热度快照 `data/heat/`、热点榜 `site/data/hot/`、已发布的各期 `site/data/<topic>/<key>.json`。「我推测」标出的是推断，其余是数据。只读论文池，不读 PDF。
 
-排名的算法照 `select.py`：相关 = 本主题 `score ≥ min_score`（0.45）；排序分 = `score` + 热度加分 `min(0.15, 0.04·log2(1+HF/5) + 0.04·log2(1+HN/20))`，加分只给本批 arXiv 论文（HF / HN 补充论文没有）；每个方向先取最高的一篇（最多占一半名额），再按排序分补满 `issue_cap`。同分时保持论文池里的顺序，池子按 arXiv 编号降序排，所以同分里**编号大的（投稿晚的）排前面**。
+排名的算法照 `select.py`：相关 = 本主题 `score ≥ min_score`（0.45）；排序分 = `score` + 热度加分 `min(0.15, 0.04·log2(1+HF/5) + 0.04·log2(1+HN/20))`，加分只给本批 arXiv 论文（HF / HN 补充论文没有）；每个方向先取最高的一篇（最多占一半名额），再按排序分补满 `issue_cap`。同分时保持论文池里的顺序。池子的顺序是 `fetch` 的查询顺序：按 6 个分类一组查询、组内按提交时间降序拼起来，所以同分时带 cs.AI、cs.AR、cs.CL、cs.CV、cs.DB、cs.DC 任一分类的论文整体排在只有 cs.LG、cs.IR、cs.RO 等分类的论文前面，组内才是投稿晚的在前（2608.09867、Quartet II 两节都受这一点影响）。
 
 读数据时要注意三点：
 
@@ -10,21 +10,21 @@
 - **回顾批次拿到的是论文的最新版本**。回顾入库时 arXiv 返回的是当前的标题、摘要和 comment，不是 v1。2601.19092 的 comment 已经写着「Accepted to ASPLOS 2027」，标题也是改过的 TIRx。所以回顾批次的分数可能高于当天日常入库会打出的分数，标题改过的论文（2601.19092、2604.17172）尤其要注意。
 - **热度快照从 2026-11-26 才开始存**。在这之前就涨完的论文，热点榜上看不到它们的新增。
 
-## 汇总（截至 2026-12-01，已分析 10 个批次、16 篇）
+## 汇总（截至 2026-12-01，已分析 11 个批次、18 篇）
 
 | | 篇数 | 论文 |
 |---|---|---|
-| 回顾刊点名 | 8 | GDPO 2601.05242、Engram 2601.07372、TIRx 2601.19092、Embedding 缩放 2601.21204、Joules 2601.22076、Kimi K3 2607.24653、2608.09867、BDH-CQ 2608.09888 |
+| 回顾刊点名 | 10 | Hot Mess 2601.23045、Quartet II 2601.22813、GDPO 2601.05242、Engram 2601.07372、TIRx 2601.19092、Embedding 缩放 2601.21204、Joules 2601.22076、Kimi K3 2607.24653、2608.09867、BDH-CQ 2608.09888 |
 | 读者 boost | 1 | Copilot 行内编辑 2611.33314 |
 | 热点保送 | 7 | Stable GDN-2 2611.34051、FP64 2609.37693、Solve Vision with Code 2611.34813、ProxyGenBench 2611.34457、StateWeaver 2611.34290、Boundary-Aware 2611.32238、Motion Mamba 2.0 2611.29897 |
 | 打分正确（≥0.75 且提名 ⭐） | 3 | Kimi K3（0.95）、Engram（0.86）、Joules（0.78） |
-| 进了前 N，但没有 ⭐ 提名 | 4 | Embedding 缩放（0.74，第 3）、GDPO（0.62，第 7）、TIRx（0.66，第 4）、Copilot（0.65，第 4） |
+| 进了前 N，但没有 ⭐ 提名 | 5 | Hot Mess（0.66，第 2）、Embedding 缩放（0.74，第 3）、GDPO（0.62，第 7）、TIRx（0.66，第 4）、Copilot（0.65，第 4） |
 | 落在切线上、靠同分顺序才进 | 1 | 2608.09867（0.60） |
-| 低于切线 | 6 | BDH-CQ、Stable GDN-2、Solve Vision with Code、ProxyGenBench、StateWeaver、Boundary-Aware |
+| 低于切线 | 7 | Quartet II（0.50，第 19，打标签异常）、BDH-CQ、Stable GDN-2、Solve Vision with Code、ProxyGenBench、StateWeaver、Boundary-Aware |
 | 低于 `min_score`（未收录） | 1 | Motion Mamba 2.0（0.40） |
 | 全部入选（相关篇数少于上限） | 1 | FP64（0.48，9 篇全入选） |
 
-16 篇里，按**现行规则**算打分本身有问题的不多：ProxyGenBench、StateWeaver、Boundary-Aware、FP64、Stable GDN-2、GDPO、BDH-CQ 都是摘要里没写出评分表要的证据，按规则就是这个分。问题集中在三处：评分表缺某些价值维度；摘要之外的信号（出处、热度、后续采用）在打标签时看不到；出刊和热点榜的机制。
+18 篇里，按**现行规则**算打分本身有问题的不多：ProxyGenBench、StateWeaver、Boundary-Aware、FP64、Stable GDN-2、GDPO、BDH-CQ 都是摘要里没写出评分表要的证据，按规则就是这个分。问题集中在三处：评分表缺某些价值维度；摘要之外的信号（出处、热度、后续采用）在打标签时看不到；出刊和热点榜的机制。
 
 ### 原因（一篇可能有多个）
 
@@ -36,12 +36,15 @@
 6. **每日主题出刊时热度加分基本为 0**（Stable GDN-2、Solve Vision with Code）。HF Daily 的日期比 arXiv 公布晚 1–2 天，每日主题在入库后约 40 分钟出刊：11-27、11-30 两批出刊时本批 arXiv 论文在 HF、HN 上都是 0 篇。Stable GDN-2 换成第二天的快照能加 0.15，从第 25 升到第 5。所以对 LLM 和 AI Infra，`select.py` 的热度加分基本不起作用，热点保送是唯一的热度通道；一周出两次的主题，较早批次的论文出刊时已有热度，加分还有用。
 7. **跨在两个主题之间的论文只打了一个标签**（Solve Vision with Code、Motion Mamba 2.0）。把视频生成模型当视觉推理器评测的论文只打了 vlm，没打 diffusion；动作生成上人形机器人的论文只打了 embodied，评测主要在动画数据集上。每个主题都按「不是本主题核心」给低分。
 8. **热度加分救不了低于 `min_score` 的论文**（Motion Mamba 2.0）。它出刊时已有 224 赞，是窗口内 HF 第一，但 0.40 不算相关，没有加分资格；就算有，0.15 的上限也抬不过切线。
+9. **单个打标签 agent 整批给同一个分，入库时没有检查**（Quartet II）。2026-01-30 的子批次 b7 的 17 个标签全是 0.50，Quartet II 按评分表应在 0.55–0.62（我推测，参照同类的 ARCQuant 在 01-12 拿 0.58），掉到 0.50 后在 12 篇同分里排第 19。12 个论文池、140 个子批次里只出现过这一次，但 `build` 不检查分数分布。
 
 ### 建议
 
 改 `prompts/scope/*.md` 或 `prompts/classify.md` 的建议，要读者同意后才做，并升级 `rules_version`。每条都在已分析的批次里做过误伤检查，细节见各篇。
 
-**已采纳（2026-12-01，读者同意）**：S1–S5 和 P2、P3。`rules_version` 升级为 llm v5、ai-infra v6、vlm / diffusion / embodied v5、search-rec v7（`classify.md` 对所有主题生效）。这之前入库的批次（包括 1 月的 5 个回顾批次）是旧规则打的分，复盘时照旧规则分析；之后入库的批次要检查这几条有没有按预期生效、有没有放进误报。S6 和 P1、P4–P6 暂不做。
+**已采纳（2026-12-01，读者同意）**：S1–S5 和 P2、P3。`rules_version` 升级为 llm v5、ai-infra v6、vlm / diffusion / embodied v5、search-rec v7（`classify.md` 对所有主题生效）。这之前入库的批次（包括 1 月的 5 个回顾批次）是旧规则打的分，复盘时照旧规则分析；之后入库的批次要检查这几条有没有按预期生效、有没有放进误报。S6 和 P1、P4–P6 暂不做。P7、P8 是之后加的，还没问读者。
+
+P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息（2026-01-30 的 llm 相关 158 篇里 40 篇有），用会议做次级信号会让回顾批次和日常批次不一致。
 
 | # | 改什么 | 能救回 | 误伤检查 |
 |---|---|---|---|
@@ -62,6 +65,8 @@
 | P4（可选） | 把作者（前几位）加进打标签的输入，`classify.md` 写明只用来判断出处，不单独加分 | 原因 5 的一部分 |
 | P5（可选） | `select.py`：出刊时本主题有标签、HF 累计 ≥200 的本批论文直接进 `shown` | Motion Mamba；门槛 100 时 embodied 会多进 4 篇 |
 | P6（可选） | `hot.py`：score < 0.55 的热点论文只保送成 `shown`，不给 ⭐ | FP64 这类范围边缘的热门论文 |
+| P7 | `ingest.py build`：某个子批次 ≥8 个标签且不同分数 ≤2，或单个分数占 ≥60% 时 WARNING，补跑这一批 | 原因 9；12 个池子 140 个子批次只命中 2026-01-30 b7 |
+| P8（可选） | `classify.md`：summary_zh 有结论的写结论和关键数字，不只写做了什么 | summary_zh 漏写结论已出现 3 次（2608.09867、2611.34813、Hot Mess）；是否影响打分没有数据 |
 
 即使都不改，GDPO 这类摘要笼统、价值靠后续采用证明的论文，入库时也救不回来，只能靠热点保送、读者 boost 和回顾刊的 `--must`。
 
@@ -110,6 +115,30 @@
 - **热度**：`src` 只有 `arxiv`。
 - **诊断**：摘要有规模（「LongCat-Flash-Lite, a 68.5B parameter model with ~3B activated trained from scratch」「allocating over 30B parameters to embeddings」）和对照（「surpasses parameter-equivalent MoE baselines」），所以到了 0.70–0.84 一档。离 0.75 差的是可核对的数字和发布：结论写成「we identify specific regimes where embedding scaling achieves a superior Pareto frontier」「exceptional competitiveness … particularly in agentic and coding domains」，没有一个基准分数或加速倍数，也没写发布权重。和同一条研究线的 Engram（0.86）比，Engram 的摘要列了「MMLU +3.4」「BBH +5.0」等具体数字和「iso-parameter and iso-FLOPs」对照。出处也看不到：LongCat 是美团的模型系列（我推测，依据是模型名，池子里没有作者和单位），属于原因 5。
 - **结论**：按现行规则是正确执行，入选不受影响，⭐ 由主会话读全文后决定。它说明原因 1 的边界：摘要写了规模和对照就能到 0.70+，再写出具体数字才过 0.75。同批 A 以外到 0.70+ 的还有 2601.21571（B，0.74）、2601.20802（F，0.70），这一批非技术报告的论文并没有被压在 0.69 以下。
+
+### 2601.23045 The Hot Mess of AI: How Does Misalignment Scale With Model Intelligence and Task Complexity?（批次 2026-01-30）——进了前 15（第 2），但摘要没写模型和数字，J 方向又一次停在 0.66，够不上 ⭐ 提名
+
+- **标签**：J（安全与可靠性），score 0.66，`star_candidate` false。cats 只有 cs.AI；comment「ICLR 2026. 10 pages main text, 40 total, 27 figures. v2: typos, improved writing, references」；`code` 为空，`affiliation` 为空。只有 llm 一个标签。summary_zh 是「用偏差-方差分解刻画模型错误，研究强模型失败时是系统性追求错误目标还是无序乱动」，只写了问题，没写结论。
+- **论文池里的是 v2**：comment 自己写着「v2」。ICLR 2026 的录用信息在 v1 里有没有，我没有核对（不联网）；标题看不出改动。
+- **排名**：相关 158 篇（llm 标签 171 篇）中第 2。0.66 有 3 篇并列（第 1–3 名：2601.23143 ThinkSafe、本篇、2601.22975 Golden Goose），ThinkSafe 在池子里排在前面，拿走了 J 的方向名额，本篇靠分数在补位阶段进入。第 15 名（切线）0.60，0.60 有 7 篇（第 15–21 名）。按 `select.py` 的配额（J、F、C、E、H、I、G 七个方向各取一篇），它在前 15 里，离切线 0.06。**整批没有一篇 ≥0.70，也没有 `star_candidate`**，所以 `star hints` 为空，这一期的 ⭐ 全靠主会话。
+- **本批 llm 各方向最高分**：J 0.66（ThinkSafe、本篇）、F 0.66、C 0.64、E 0.64（Typhoon-S，HF 补充）、G 0.62、H 0.62、I 0.62、D 0.58、B 0.56、Z 0.50、A 0.45。没有技术报告（A 最高 0.45），这是本批 llm 最高分只有 0.66 的直接原因：按现行规则入库的回顾批次里，llm 0.70 以上共 13 篇，其中 6 篇是 A 方向的技术报告、3 篇是 C 方向的大规模架构论文。
+- **热度**：`src` 只有 `arxiv`，没有 HF / HN 信号。
+- **诊断**：
+  - 摘要的结论确实和常见的看法相反：「in several settings, larger, more capable models are more incoherent than smaller models. Consequently, scale alone seems unlikely to eliminate error-incoherence」，以及「This suggests a future where AIs sometimes cause industrial accidents … but are less likely to exhibit consistent pursuit of a misaligned goal」。这对应 0.70–0.84 一档的「a careful analysis whose conclusion is not what people assume」和权重项「findings that change common beliefs」。
+  - 但这一档前面的条件是「rigorous evidence at real scale」，而摘要没有给出一个可核对的证据：只说「Across all tasks and frontier models we measure」，没写测了哪些模型、几个模型、哪些任务，没有一个数字，没有代码或数据发布。按「Score from what the abstract and comment actually state; evidence that is not stated (scale, baselines, release) counts as absent」，规模、基线、发布都算没有。摘要还主动收窄了结论：「Error-incoherence changes with model scale in a way that is experiment dependent」。所以 0.66 是 0.55–0.69 一档的上沿，是**规则的正确执行**，属于汇总的原因 1（摘要没有规模和数字，上限在 0.69 左右）。
+  - 和本批 0.70 以上的空缺放在一起看：本篇已经是本批 llm 的并列第一，agent 认出了它是本批最值得看的论文之一，只是没有越过 0.70。
+  - J 方向整体上不去，和 2608.09867 一节的观察一致。按现行规则入库的 9 个论文池里，J 方向的最高分依次是 0.82（01-08 Constitutional Classifiers++，摘要有生产流量和 1,700 小时红队的数字）、0.62、0.66、0.64、0.66（本批）、0.68、0.66、0.66、0.62。除了带生产数字的那一篇，安全 / 对齐类论文都停在 0.62–0.68。
+  - 重要性来自摘要之外（原因 5）。论文池的 `authors` 里有 Ethan Perez、Jascha Sohl-Dickstein，但 `ingest.py split` 给打标签 agent 的只有 `id、title、cat、cats、comment、abstract`。我推测（依据是我自己的背景知识，不是池子里的数据）这是 Anthropic 相关的工作，也是 Sohl-Dickstein 早先「hot mess」误对齐假说的实证后续；这层来历摘要里没有交代。
+  - summary_zh 只写了「研究……还是……」，没写「推理越长越不连贯、更大的模型有时更不连贯」这个结论。这是继 2608.09867、2611.34813 之后第三次看到 summary_zh 漏掉论文最强的一点。
+- **对比（同批次排在它前面或同分的）**：
+  - 2601.23143 ThinkSafe（J，0.66，同分，排在前面）：「Experiments on DeepSeek-R1-Distill and Qwen3」「in about one-seventh of the wall-clock time」「Code, models, and datasets are available」，comment「NeurIPS 2026」。点名模型、有数字、有发布，评分表的三项都能对上；本篇一项都没写，却和它同分，说明 agent 已经为「改变看法的结论」加了分。
+  - 2601.22975 Golden Goose（F，0.66，同分）：「GooseReason-0.7M」「new state-of-the-art results for 1.5B and 4B-Instruct models across 15 diverse benchmarks」。规模不大，但有数据集、有 15 个基准，属于「clear, reusable recipes」。
+  - 2601.23086 Chain-of-thought obfuscation … can generalise to unseen tasks（J，0.58）：同为对齐风险的实证发现（「obfuscation of CoT reasoning … also follows when we penalise only the model's final actions」），同样没写模型和数字，没有录用信息，低 0.08。我推测两篇的 0.08 差距主要来自 ICLR 录用和「frontier models」这两个说法，依据是两篇摘要里其余可计分的证据（模型名、数字、发布）同样都没有。
+- **#82 新规则**：不变。新增的 J 条件是「an attack or vulnerability demonstrated on deployed frontier products of named vendors … with quantified real-world impact and responsible disclosure」，本篇不是攻击，也没点名厂商；线上 A/B、小规模新范式两条也不适用。
+- **建议**：不改打分规则。
+  - 可以考虑的写法是在 0.70–0.84 一档补一句「对前沿模型的实证分析，结论与常见看法相反，覆盖多个前沿模型和任务，并已被主会议录用：0.70–0.76」。误伤检查（本批相关 158 篇）：comment 里有主会议录用的 40 篇，其中 H / I / J 方向 20 篇。至少还有 2 篇会主张自己推翻了一个常见看法：2601.22548 Are LLM Evaluators Really Narcissists?（I，0.60，ICML 2026，「only 51% of examples in previous findings retain statistical significance」）、2601.22594 Language Model Circuits Are Sparse in the Neuron Basis（H，0.62，ICML Spotlight，「MLP neurons are as sparse a feature basis as SAEs」）。「结论与常见看法相反」要靠 agent 判断，这条规则在本批至少放进 3 篇，救回的只有本篇。另外，回顾批次的 comment 是最新版本，「NeurIPS 2026」「ICML 2026」这类录用信息在 2026 年 1 月还不存在，用录用信息加分会让回顾批次系统性偏高。所以不建议。
+  - 本篇在前 15 的第 2 名，日常运行里会出现在那一期正文，⭐ 由主会话读全文决定；`star hints` 为空不影响它被看到。损失和 GDPO、2601.21204 同类，只是少了一个 ⭐ 提名。
+  - summary_zh 漏写结论的问题，支持 2611.34813 一节的建议 2（「有结论的论文写结论和关键数字」）。
 
 ### 2607.24653 Kimi K3: Open Frontier Intelligence（批次 2026-07-27）——打分正确
 
@@ -240,6 +269,38 @@
 - **标签**：I，score 0.78，`star_candidate` true，star_why「46模型1858配置H100/B200能耗实测，榜单开源」。cats 为 cs.LG、cs.DC；comment 给出公开的 ML.ENERGY Leaderboard 链接；`affiliation` 为空。
 - **排名**：相关 30 篇中第 1，第 2 名 0.72（FP8-RL），切线 0.50。是 AI Infra 已分析的三个回顾批次里第一篇 ≥0.75 的论文。
 - **为什么打对了**：摘要把规模、真实硬件和数字都写了：「46 models, 7 tasks, and 1,858 different configurations on NVIDIA H100 and B200 GPUs」「LLM task type can lead to 25× energy differences」「GPU utilization differences can result in 3–5× energy differences」，comment 里有公开的榜单。这正是评分表要的「rigorous evidence at real scale plus something reusable」。
+
+### 2601.22813 Quartet II: Accurate LLM Pre-Training in NVFP4 by Improved Unbiased Gradient Estimation（批次 2026-01-30）——低于切线：它所在的那一批 64 篇被一个 agent 全部打成 0.50，再在 12 篇同分里因为池子顺序排到第 19
+
+- **标签**：ai-infra E（量化与高效推理），score 0.50，`star_candidate` false；另有 llm B（预训练与数据）0.50。cats 只有 cs.LG；comment 为空；`code` 为 `https://github.com/IST-DASLab/Quartet-II`（摘要里写了）；`affiliation` 为空。summary_zh 是「改进NVFP4下无偏梯度估计，缩小Blackwell GPU上全量化预训练与FP16的精度差距」，没提 4.2 倍加速和开源 kernel。
+- **论文池里的版本**：comment 为空，标题和 v1 一样（`data/retro_plan.json` 记的标题相同），摘要里没有版本或录用信息。
+- **排名**：
+  - ai-infra 相关 36 篇（标签 37 篇，1 篇低于 0.45）中第 19。0.50 有 12 篇并列（第 11–22 名），本篇在 12 篇里排第 9；高于 0.50 的有 10 篇。第 15 名（切线）0.50，所以它和切线同分，差的是同分里的顺序。
+  - 按 `select.py` 的配额：前 7 个名额给 B、C、I、D、A、G、E 各自最高的一篇，E 的名额给了同为 0.50、池子里排在前面的 2601.22716 LoRDS；剩下 8 个名额按分数补到第 15 名，本篇第 19，**不进前 15**，进「其他相关」。
+  - llm：相关 158 篇中第 114，0.50 有 38 篇并列，本篇排第 35；切线 0.60，差 0.10。
+- **本批 ai-infra 各方向最高分**：B 0.68（2601.22705 CONCUR）、C 0.62、I 0.62、A 0.58、D 0.58、G 0.55、E 0.50、F 0.50、H 0.46。没有 `star_candidate`，0.70 以上 0 篇。E 方向 12 篇相关，最高只有 0.50。
+- **热度**：`src` 只有 `arxiv`，没有 HF / HN 信号。
+- **诊断**：
+  - **这一篇所在的 b7 只有一个分数。** 池子的顺序就是 `split` 的输入顺序，本篇在第 506 位，属于 b7（第 448–511 位）。b7 一共打了 17 个标签（llm 11 个、ai-infra 4 个、diffusion 2 个），**17 个全是 0.50**，没有一个 `star_candidate`。同批其余 9 个 agent 每批都有 9–16 个不同的分数，大多数用了两位小数；b7 一个两位小数都没有。我检查了 `origin/main` 上全部 12 个论文池、140 个子批次，标签 ≥8 个的子批次里，只有这一个不同分数少于 4 个。我推测 b7 的 agent 没有逐篇按评分表打分，而是给所有相关论文填了同一个默认值；依据是全批同分、不用两位小数、没有任何 `star_candidate`，这和 scope 的「Use the whole range and two decimals」直接矛盾。`ingest.py build` 只检查缺结果、未知主题和方向代码，不检查分数分布，所以这个问题没有在入库时被发现。这是汇总里没有的新原因。
+  - **按评分表，它应该在 0.55–0.69 一档。** 摘要有真实硬件上的加速数字和代码：「We provide kernels for execution on NVIDIA Blackwell GPUs with up to 4.2x speedup over BF16」「Our code is available at https://github.com/IST-DASLab/Quartet-II」，有端到端训练「up to 1.9B parameters on 38B tokens」，有对 SOTA 的量化对比「more than 2x lower quantization error than SR」。这正是 0.55–0.69 一档的「A complete system or kernel with real-hardware numbers and fair baselines, improving a known technique on a few models」。0.45–0.54 一档对量化论文的描述是「a quantization / pruning paper that reports accuracy but no measured speed-up」，本篇不是这种情况。
+  - **它到不了 0.75，这一点是对的。** 0.70–0.84 一档要「Real multi-GPU or cluster results on current models, beating vLLM / SGLang / Megatron-class baselines」。摘要没写用了几张卡，4.2 倍是 kernel 对 BF16 的倍数，没有端到端训练吞吐，也没有和 Transformer Engine 之类主流低精度训练实现比；1.9B 对「pre-training of massive models」来说规模偏小。所以 `star_candidate` false 是规则的正确执行。⭐ 的硬规则（量化论文必须有真实硬件上的加速）它是满足的，能不能 ⭐ 要主会话读全文判断。
+  - **正常打分会落在哪里**：同类论文在其他批次的分数是 2601.07475 ARCQuant（01-12，NVFP4 PTQ，「up to 3x speedup over FP16」，RTX 5090 / RTX PRO 6000，有代码，ACL 2026）0.58；2601.19213 M2XFP（01-27，有加速和代码，ASPLOS）0.64；2611.35314 ZenAttention（11-27，4-bit attention，有代码）0.66。我推测 b7 正常打分时本篇在 0.55–0.62。但同批 b3 的 agent 给 2601.22716 LoRDS（有 Triton kernel、「1.5x inference speedup on NVIDIA RTX 4090」）也只打了 0.50，所以 0.50 并非完全不可能；这是推测，我没有重跑打标签。
+  - **只要高于 0.50 就进前 15**：高于 0.50 的只有 10 篇。0.52 或 0.55 排第 11，0.58 排第 8。b7 里另外 3 篇 ai-infra 论文（TriSpec、Matterhorn、Float8@2bits）重打后也可能升到 0.50 以上，但 10 + 4 = 14，本篇仍在前 15。
+  - **同分顺序**：12 篇 0.50 里排在本篇前面的 8 篇，6 篇带 cs.AI、cs.CR+cs.AI 或 cs.DC，2 篇（2601.23180 TriSpec、2601.22876 Matterhorn）和本篇一样只有 cs.LG、提交时间更晚。`fetch` 按 6 个分类一组查询 arXiv（第一组是 cs.AI、cs.AR、cs.CL、cs.CV、cs.DB、cs.DC），每组内按 `submittedDate` 降序，再按查询顺序去重拼起来。所以池子的顺序是「带第一组分类的论文在前，组内按提交时间从晚到早」，不是严格的 arXiv 编号降序（本池 arXiv 部分有 93 处相邻倒序）。本篇只有 cs.LG，落在第二组，同分时天然排在所有带 cs.AI / cs.DC 的论文后面。
+  - 重要性来自摘要之外（原因 5）。论文池的 `authors` 是 Panferov、Schultheis、Tabesh、Alistarh，打标签时看不到；摘要里的 GitHub 组织名 IST-DASLab 是唯一的出处线索，`affiliation` 也没有据此填写。我推测（依据是我自己的背景知识）这是 IST Austria 的 Alistarh 组在 FP4 训练上的后续工作，标题里的「II」说明有前作，NVFP4 预训练是当时低精度训练的热门方向；这些在打标签时都看不到。
+  - llm 的 B 0.50 同样来自 b7。按 llm 评分表，「up to 1.9B parameters」命中 0.45–0.54 一档的「small models only」，正常打分我估计在 0.50–0.56，离切线 0.60 还远，llm 这边的结果不受 b7 影响。
+- **对比（同批次排在它前面的）**：
+  - 2601.22705 CONCUR（B，0.68，第 1）：「improves batch inference throughput by up to 4.09x on Qwen3-32B and 1.9x on DeepSeek-V3」「compatible with existing LLM serving systems」。点名了当前的大模型、有数字，没有代码。
+  - 2601.22362 Understanding Efficiency（I，0.62）：H100 上的量化、批处理和服务配置能耗测量，结论是「lower-precision formats only yield energy gains in compute-bound regimes」「reduce per-request energy by up to 100 times」。没有代码，单一 GPU 型号，比本篇高 0.12。它的加速 / 节能数字并不比本篇的 4.2 倍更硬，我推测差别主要来自打分的 agent 不同（它在 b8，本篇在 b7）。
+  - 2601.22442 AsyncMesh（A，0.58，A 方向最高）：同为训练侧，「up to 1B parameters」「matches the performance of the fully synchronous baseline」，没有硬件型号、没有加速倍数、没有代码，规模比本篇还小，高 0.08。
+  - 2601.22716 LoRDS（E，0.50，同分，拿到 E 的方向名额）：PTQ + QAT + PEFT，「1.5x inference speedup on NVIDIA RTX 4090」，没有代码。它只因在池子里排在第 227 位（带 cs.AI）而排在本篇前面。
+- **#82 新规则**：不变。ai-infra 新增的是编译器 / kernel 抽象一档（「an ML compiler, kernel DSL or layout / tiling abstraction that claims to match or beat vendor libraries … on two or more kinds of current hardware」），本篇是量化训练方法加 kernel，只有 Blackwell 一类硬件，对比的是 BF16，不命中；llm 的三条新增也不适用。classify.md 新增的跨主题一句对它没有影响（它已经有 ai-infra 和 llm 两个标签）。
+- **建议**：
+  1. `ingest.py build` 增加分数分布检查：某个 `out/b<i>.json` 打了 ≥8 个标签而不同分数 ≤2 个，或者出现最多的一个分数占 ≥60%，打 WARNING 并要求补跑这一批（入库流程第 5 步已经写了「有 WARNING 时检查一下」）。
+     - 误伤检查（`origin/main` 上 12 个论文池，140 个有标签的子批次，按 64 篇一批重新切分）：两个条件任一命中的只有 2026-01-30 的 b7（17 个标签、1 个分数、占 100%）。v1 规则下的 11-23 至 11-25 分数是 0.05 的倍数，不同分数最少的是 11-25 的一个子批次（10 个标签、4 个分数），也不命中。这条检查在已有数据里只报 1 次，就是这一次。
+     - 补跑 b7 之后，这一期的 AI Infra 应当重新出刊或用 `--must` 处理；回顾刊本来就对本篇用 `--must`，所以这一期不受影响。
+  2. 同分打破平局（汇总的 P1）在这一批的效果取决于怎么给信号排序：如果「有代码」和「comment 里有会议」各算一个信号、同信号数时仍按池子顺序，0.50 的 12 篇里带信号的有 6 篇（Float8@2bits 两个，KBVQ-MoE、D²Quant、2601.22487、TriSpec、本篇各一个），本篇在其中排第 6，升到第 16，仍差 1 名；如果「有代码」排在「有会议」前面，本篇进前 15。另外，本池 llm 相关 158 篇里有 40 篇 comment 带录用信息，其中不少是 2026 年 1 月还不存在的「NeurIPS 2026」「ICML 2026」，回顾批次里用会议打破平局会用到当天没有的信息。P1 要定下来的话，我倾向于只用「有代码 / 数据链接」。
+  3. 不改评分表。按现行规则本篇就在 0.55–0.69，只要分数被正常打出来就能进前 15；⭐ 由主会话决定。
 
 ### 2609.37693 FP64 Is All You Want, INT8 Is All You Need, FP4/6/8 Is All You Have（批次 2026-11-27）——分数基本合理：话题在范围边缘，证据也偏薄；热度加分不给补充论文对它没有影响
 
