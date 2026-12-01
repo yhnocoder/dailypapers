@@ -10,25 +10,25 @@
 - **回顾批次拿到的是论文的最新版本**。回顾入库时 arXiv 返回的是当前的标题、摘要和 comment，不是 v1。2601.19092 的 comment 已经写着「Accepted to ASPLOS 2027」，标题也是改过的 TIRx。所以回顾批次的分数可能高于当天日常入库会打出的分数，标题改过的论文（2601.19092、2604.17172）尤其要注意。其他例子：2602.15515 的「Accepted at ICML 2026 (Oral presentation)」、2602.06036 的 ICML camera-ready、2026-03-16 HorizonMath 的「ICML AI4Math Best Paper Award」。不过录用信息没有被系统地用来加分，所以把回顾批次的分数当作日常运行的上限即可。
 - **热度快照从 2026-11-26 才开始存**。在这之前就涨完的论文，热点榜上看不到它们的新增。
 
-## 汇总（截至 2026-12-01，已分析 28 个批次、38 篇）
+## 汇总（截至 2026-12-01，已分析 34 个批次、44 篇）
 
 | | 篇数 | 论文 |
 |---|---|---|
-| 回顾刊点名 | 30 | Self-Distilled RLVR 2604.03128、TriAttention 2604.04921、MegaTrain 2604.05091、Foundry 2604.06664、Emotion Concepts 2604.07729、dLLM 2602.22661、CUDA Agent 2602.24286、DataFlex 2603.26164、Scientific Taste 2603.14473、Attention Residuals 2603.15031、Mamba-3 2603.15569、RPU 2602.18568、GLM-5 2602.15763、Empty Shelves 2602.14080、Obfuscation Atlas 2602.15515、DualPath 2602.21548、IndexCache 2603.12201、Step 3.5 Flash 2602.10604、Spike & Sink 2603.05498、DFlash 2602.06036、Hot Mess 2601.23045、Quartet II 2601.22813、GDPO 2601.05242、Engram 2601.07372、TIRx 2601.19092、Embedding 缩放 2601.21204、Joules 2601.22076、Kimi K3 2607.24653、2608.09867、BDH-CQ 2608.09888 |
+| 回顾刊点名 | 36 | Nemotron 3 Super 2604.12374、Event Tensor 2604.13327、UCCL-Zip 2604.17172、UniEP 2604.19241、DeepSeek-V4 2606.19348、RoundPipe 2604.27085、Self-Distilled RLVR 2604.03128、TriAttention 2604.04921、MegaTrain 2604.05091、Foundry 2604.06664、Emotion Concepts 2604.07729、dLLM 2602.22661、CUDA Agent 2602.24286、DataFlex 2603.26164、Scientific Taste 2603.14473、Attention Residuals 2603.15031、Mamba-3 2603.15569、RPU 2602.18568、GLM-5 2602.15763、Empty Shelves 2602.14080、Obfuscation Atlas 2602.15515、DualPath 2602.21548、IndexCache 2603.12201、Step 3.5 Flash 2602.10604、Spike & Sink 2603.05498、DFlash 2602.06036、Hot Mess 2601.23045、Quartet II 2601.22813、GDPO 2601.05242、Engram 2601.07372、TIRx 2601.19092、Embedding 缩放 2601.21204、Joules 2601.22076、Kimi K3 2607.24653、2608.09867、BDH-CQ 2608.09888 |
 | 读者 boost | 1 | Copilot 行内编辑 2611.33314 |
 | 热点保送 | 7 | Stable GDN-2 2611.34051、FP64 2609.37693、Solve Vision with Code 2611.34813、ProxyGenBench 2611.34457、StateWeaver 2611.34290、Boundary-Aware 2611.32238、Motion Mamba 2.0 2611.29897 |
-| 打分正确（≥0.75 且提名 ⭐） | 10 | Kimi K3（0.95）、Emotion Concepts（0.82）、MegaTrain（0.76）、Attention Residuals（0.86）、Mamba-3（0.78）、GLM-5（0.90）、DualPath（0.78）、Engram（0.86）、Step 3.5 Flash（0.82）、Joules（0.78） |
-| 进了前 N，但没有 ⭐ 提名 | 13 | Foundry（0.61，第 4）、TriAttention（0.58，第 7）、CUDA Agent（0.66，第 2）、dLLM（0.62，第 5）、Obfuscation Atlas（0.70，第 3）、IndexCache（0.68，第 2）、Empty Shelves（0.66，第 8）、DFlash（0.72，第 1）、Hot Mess（0.66，第 2）、Embedding 缩放（0.74，第 3）、GDPO（0.62，第 7）、TIRx（0.66，第 4）、Copilot（0.65，第 4） |
+| 打分正确（≥0.75 且提名 ⭐） | 13 | Kimi K3（0.95）、DeepSeek-V4（llm 0.95）、Nemotron 3 Super（0.92）、RoundPipe（0.75）、Emotion Concepts（0.82）、MegaTrain（0.76）、Attention Residuals（0.86）、Mamba-3（0.78）、GLM-5（0.90）、DualPath（0.78）、Engram（0.86）、Step 3.5 Flash（0.82）、Joules（0.78） |
+| 进了前 N，但没有 ⭐ 提名 | 16 | UCCL-Zip（0.68，第 1）、Event Tensor（0.66，第 2）、UniEP（0.66，第 3）、Foundry（0.61，第 4）、TriAttention（0.58，第 7）、CUDA Agent（0.66，第 2）、dLLM（0.62，第 5）、Obfuscation Atlas（0.70，第 3）、IndexCache（0.68，第 2）、Empty Shelves（0.66，第 8）、DFlash（0.72，第 1）、Hot Mess（0.66，第 2）、Embedding 缩放（0.74，第 3）、GDPO（0.62，第 7）、TIRx（0.66，第 4）、Copilot（0.65，第 4） |
 | 落在切线上、靠同分顺序才进 | 2 | 2608.09867（0.60）、Spike & Sink（0.62，9 篇同分里第 1） |
 | 低于切线 | 11 | Self-Distilled RLVR（0.55，第 45）、DataFlex（0.55，第 23）、Scientific Taste（0.55，第 46）、RPU（0.47，第 23）、Quartet II（0.50，第 19，打标签异常）、BDH-CQ、Stable GDN-2、Solve Vision with Code、ProxyGenBench、StateWeaver、Boundary-Aware |
 | 低于 `min_score`（未收录） | 1 | Motion Mamba 2.0（0.40） |
 | 全部入选（相关篇数少于上限） | 1 | FP64（0.48，9 篇全入选） |
 
-38 篇里，按**现行规则**算打分本身有问题的不多：ProxyGenBench、StateWeaver、Boundary-Aware、FP64、Stable GDN-2、GDPO、BDH-CQ 都是摘要里没写出评分表要的证据，按规则就是这个分。问题集中在三处：评分表缺某些价值维度；摘要之外的信号（出处、热度、后续采用）在打标签时看不到；出刊和热点榜的机制。
+44 篇里，按**现行规则**算打分本身有问题的不多：ProxyGenBench、StateWeaver、Boundary-Aware、FP64、Stable GDN-2、GDPO、BDH-CQ 都是摘要里没写出评分表要的证据，按规则就是这个分。问题集中在三处：评分表缺某些价值维度；摘要之外的信号（出处、热度、后续采用）在打标签时看不到；出刊和热点榜的机制。
 
 ### 原因（一篇可能有多个）
 
-1. **0.70 以上要求摘要写出规模、强基线和数字，没写的按没有算**（GDPO、TIRx、Copilot、2608.09867、BDH-CQ）。各主题实际上只有一类论文能稳定到 0.70+：LLM 是大厂技术报告和大规模实验（Engram 27B、等参数等 FLOPs 基线，0.86；Constitutional Classifiers++ 有生产流量数字和 1,700 小时红队，0.82），AI Infra 是超过 vLLM / Megatron 类基线的系统（2026-01-08、01-27 两批 44 篇相关论文 0 篇 ≥0.75）。原先写的「除了技术报告基本够不着」不准确，准确的说法是：摘要没有规模和数字的论文，上限在 0.69 左右；写了规模和对照能到 0.70–0.74（2601.21204、2601.21571），再写出具体数字才过 0.75。这个边界只对 B、C、E、F 等方向成立，H、I、J 见原因 10。「写出数字」也不是硬条件：出处能从模型名或系列名认出来时，没有数字也能过 0.75（GLM-5 0.90、Attention Residuals 0.86，后者从「Kimi Linear」认出出处）；两样都没有时要靠数字（Scientific Taste 没有模型、规模、数字和代码，0.55）。AI Infra 同理：DFlash 有加速倍数、强算法基线和代码，到 0.72；IndexCache 有真实模型和加速倍数，没写硬件、没和主流框架比，0.68。26 个现行规则池子里 ai-infra 相关 751 篇，≥0.75 的 12 篇都至少点名了 GPU 型号或主流框架（9 篇），或写了生产负载（DualPath、Valve），或写了「tens of thousands of GPUs」（veScale-FSDP）。Foundry（0.61）和 FlashBoot（0.77）是一组干净的对照：同为冷启动、数字量级相当，FlashBoot 写了 GB300 NVL72、SGLang、DeepSeek-V4 和代码，Foundry 只写了模型和数字。GDPO 摘要里没有一个模型名、规模或数字，只和 GRPO 比；TIRx 没写硬件、没点名厂商库。这条规则本身合理，问题在于摘要笼统的好论文和摘要笼统的普通论文在入库时分不开。
+1. **0.70 以上要求摘要写出规模、强基线和数字，没写的按没有算**（GDPO、TIRx、Copilot、2608.09867、BDH-CQ）。各主题实际上只有一类论文能稳定到 0.70+：LLM 是大厂技术报告和大规模实验（Engram 27B、等参数等 FLOPs 基线，0.86；Constitutional Classifiers++ 有生产流量数字和 1,700 小时红队，0.82），AI Infra 是超过 vLLM / Megatron 类基线的系统（2026-01-08、01-27 两批 44 篇相关论文 0 篇 ≥0.75）。原先写的「除了技术报告基本够不着」不准确，准确的说法是：摘要没有规模和数字的论文，上限在 0.69 左右；写了规模和对照能到 0.70–0.74（2601.21204、2601.21571），再写出具体数字才过 0.75。这个边界只对 B、C、E、F 等方向成立，H、I、J 见原因 10。「写出数字」也不是硬条件：出处能从模型名或系列名认出来时，没有数字也能过 0.75（GLM-5 0.90、Attention Residuals 0.86，后者从「Kimi Linear」认出出处）；两样都没有时要靠数字（Scientific Taste 没有模型、规模、数字和代码，0.55）。AI Infra 同理：DFlash 有加速倍数、强算法基线和代码，到 0.72；IndexCache 有真实模型和加速倍数，没写硬件、没和主流框架比，0.68。32 个现行规则池子里 ai-infra 相关 955 篇，≥0.75 的 15 篇都至少点名了 GPU 型号或主流框架，或写了生产负载（DualPath、Valve），或写了「tens of thousands of GPUs」（veScale-FSDP）。点名 GPU 是必要条件，不是充分条件：2026-04-20 的 63 篇相关论文没有一篇把「当前 GPU + 主流基线 + 大幅数字 + 代码」写全，整批最高 0.68（UCCL-Zip）。Foundry（0.61）和 FlashBoot（0.77）是一组干净的对照：同为冷启动、数字量级相当，FlashBoot 写了 GB300 NVL72、SGLang、DeepSeek-V4 和代码，Foundry 只写了模型和数字。GDPO 摘要里没有一个模型名、规模或数字，只和 GRPO 比；TIRx 没写硬件、没点名厂商库。这条规则本身合理，问题在于摘要笼统的好论文和摘要笼统的普通论文在入库时分不开。
 2. **分数扎堆，切线附近的排序是随意的**（2608.09867；v1 批次普遍）。2026-08-10 第 15 名落在 16 篇 0.60 里；v1 的 11-25 批次 LLM 79 篇只有 6 个不同分数，VLM 73 篇并列 0.50。#42 加了「两位小数」后，11-27、11-30 的 LLM 不同分数有 13 个、11 个，已经缓解。
 3. **评分表不惩罚新架构，但新架构只有在大规模、强基线下才拿得到高分**（BDH-CQ；对照 Engram、Gecko 0.72）。150M、一个榜单的新范式直接命中「small models only」。把训练失败追到机制的诊断类论文（Stable GDN-2）也没有对应的项。
 4. **某些价值维度不在评分表里**：对已部署前沿产品的攻击（2608.09867）、具名产品的线上 A/B（Copilot；AI Infra 的表有「production deployment」，LLM 的没有）、编译器的跨后端通用和追平厂商库（TIRx）。
@@ -39,7 +39,7 @@
 9. **单个打标签 agent 整批给同一个分，入库时没有检查**（Quartet II）。2026-01-30 的子批次 b7 的 17 个标签全是 0.50，Quartet II 按评分表应在 0.55–0.62（我推测，参照同类的 ARCQuant 在 01-12 拿 0.58），掉到 0.50 后在 12 篇同分里排第 19。12 个论文池、140 个子批次里只出现过这一次，但 `build` 不检查分数分布。
 10. **分析类方向（LLM 的 H、I、J）能不能过 0.70，主要看结论是否关系到当前前沿模型或已部署产品的安全和真实风险，和摘要证据关系不大**（Empty Shelves、Hot Mess、Spike & Sink、Obfuscation Atlas、Emotion Concepts）。26 个现行规则池子里这三个方向相关 1,308 篇（H 236、I 557、J 515），≥0.70 只有 8 篇，其中 7 篇的结论落在前沿模型的安全或风险上。两头的例子：Emotion Concepts 一个模型、没有数字，0.82；Empty Shelves 13 个模型（含 GPT-5、Gemini-3）、有数字、明确推翻通行解释，0.66。出处能从模型名认出时会起作用，但单靠出处不够：同为 Claude 机制分析的 Manifolds 只有 0.63。0.70–0.84 一档写着「a careful analysis whose conclusion is not what people assume」，但没有一篇只靠这一条进去，我推测没有安全角度的分析类论文被 0.55–0.69 一档的「A sound method or benchmark」锚住了。
 11. **AI Infra 的 F 方向（硬件与体系结构）没有通往高分的档**（RPU）。评分表把「Simulator-only」放在 0.20–0.44，权重项全是软件系统的证据（GPU 型号、vLLM 类基线、生产部署、开源）。19 个现行规则池子里 F 方向 72 个标签最高 0.60、众数 0.50，分数和摘要证据关系不大：有 H100 对照、405B 模型的 RPU（HPCA 2026）0.47，没有实验的 Fair and Square 0.50。
-12. **框架 / 工具库类论文在评分表和 ⭐ 标准里都没有对应的价值维度**（dLLM、DataFlex）。评分表按证据计分，框架的价值在被采用，摘要里只能写成「unified」「open-source」。24 个池子里主要贡献是软件的 llm 论文 13 篇，分数 0.45–0.62，中位数 0.50。⭐ 标准的三条里框架按设计只满足「开源」一条。只看摘要分不出哪个框架以后会被广泛使用，这一类主要靠读者 boost 和 `--must`。跨主题的 CUDA Agent 是相近的情况：两个主题都打了标签，但每个主题只按自己的维度计分（ai-infra 0.66，llm 0.55）。
+12. **框架 / 工具库类论文在评分表和 ⭐ 标准里都没有对应的价值维度**（dLLM、DataFlex）。评分表按证据计分，框架的价值在被采用，摘要里只能写成「unified」「open-source」。24 个池子里主要贡献是软件的 llm 论文 13 篇，分数 0.45–0.62，中位数 0.50。⭐ 标准的三条里框架按设计只满足「开源」一条。只看摘要分不出哪个框架以后会被广泛使用，这一类主要靠读者 boost 和 `--must`。跨主题的 CUDA Agent 是相近的情况：两个主题都打了标签，但每个主题只按自己的维度计分（ai-infra 0.66，llm 0.55）。旗舰技术报告在 AI Infra 也是这样：35 个池子里 llm A ≥0.70 的报告 19 篇，摘要写了系统一侧内容的 11 篇，只有 3 篇打了 ai-infra 标签（DeepSeek-V4 0.52、Nemotron 3 Super 0.60、GLM-5 0.58）。打了的按 AI Infra 的证据计分，和自家前代比的 FLOPs、KV cache 比例只算「self-built baselines」，DeepSeek-V4 在 9 篇 0.52 里靠池子顺序排第 15。
 
 ### 建议
 
@@ -73,8 +73,9 @@ P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息�
 | S7（可选） | AI Infra：无损、对最强同类方法 2 倍以上端到端提升、多个当前模型、有代码的推理算法，0.72–0.80 | DFlash；15 个池子只放进本篇，但依赖作者自己的「最强方法」说法，和「没写的算没有」冲突 |
 | S8（可选） | AI Infra 的 F 方向：仿真结果点名了对照的当前 GPU / 加速器、有匹配约束（iso-TDP / 面积 / 成本）、用 ≥7B 的当前 LLM、有数字，0.55–0.65 | RPU 进前 15；19 个池子命中 2 篇，另一篇名次不变 |
 | S9（可选） | LLM：开源训练 / 推理框架，写明发布、统一一个活跃子领域的主要方法或整条流程、跑在具名的当前开源模型上，0.64–0.70 | dLLM 从第 5 升到第 2–4（本来就入选）；24 个池子 13 篇框架论文只放进本篇；救不回 DataFlex（没写开源） |
-| P7 | `ingest.py build`：某个子批次 ≥8 个标签且不同分数 ≤2，或单个分数占 ≥60% 时 WARNING，补跑这一批 | 原因 9；25 个池子 272 个子批次只命中 2026-01-30 b7 |
-| P8（可选） | `classify.md`：summary_zh 有结论的写结论和关键数字，不只写做了什么 | summary_zh 漏写结论或数字已出现 13 次（Self-Distilled RLVR（把被否定的 OPSD 写成了本文的方法）、TriAttention、Foundry、CUDA Agent、DataFlex、2608.09867、2611.34813、Hot Mess、DFlash、IndexCache、Obfuscation Atlas、Scientific Taste、Mamba-3）；是否影响打分没有数据 |
+| S10（可选） | AI Infra：头部实验室旗舰报告在摘要量化了系统一侧结果时算相关，0.62–0.68，不设 `star_candidate` | DeepSeek-V4 的 ai-infra 标签从切线升到第 4–9；35 个池子命中 3 篇，每池最多多 1 篇 |
+| P7 | `ingest.py build`：某个子批次 ≥8 个标签且不同分数 ≤2，或单个分数占 ≥60% 时 WARNING，补跑这一批 | 原因 9；31 个池子 340 个子批次只命中 2026-01-30 b7 |
+| P8（可选） | `classify.md`：summary_zh 有结论的写结论和关键数字，不只写做了什么 | summary_zh 漏写结论或数字已出现 16 次（UCCL-Zip、Nemotron 3 Super、DeepSeek-V4、Self-Distilled RLVR（把被否定的 OPSD 写成了本文的方法）、TriAttention、Foundry、CUDA Agent、DataFlex、2608.09867、2611.34813、Hot Mess、DFlash、IndexCache、Obfuscation Atlas、Scientific Taste、Mamba-3）；是否影响打分没有数据 |
 
 即使都不改，GDPO 这类摘要笼统、价值靠后续采用证明的论文，入库时也救不回来，只能靠热点保送、读者 boost 和回顾刊的 `--must`。
 
@@ -396,6 +397,54 @@ P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息�
 - **原因 10 怎么修正**：统计结论仍然成立，但「分析类方向很难到 0.70」的说法要改成「H、I、J 能不能过 0.70 主要看结论是否关系到当前前沿模型的安全或真实风险，和摘要写了多少证据关系不大」。依据：26 个现行规则池子（2026-11-23 至 11-25 三个 v1 池子除外）里 llm 的 H、I、J 相关 1,308 篇（H 236、I 557、J 515），≥0.70 只有 8 篇（J 6、I 1、H 1），本篇是 H 方向唯一的一篇。这 8 篇里 7 篇的结论落在前沿模型或已部署产品的安全、风险上：Constitutional Classifiers++（J 0.82，生产流量）、本篇（H 0.82，Claude Sonnet 4.5 的失准行为）、2603.20957 Alignment Whack-a-Mole（04-08，J 0.78，「cause GPT-4o, Gemini-2.5-Pro, and DeepSeek-V3.1 to reproduce up to 85-90\% of held-out copyrighted books」，comment 带 COLM Oral Spotlight）、Boundary Point Jailbreaking（J 0.74，攻破 GPT-5 输入分类器）、2603.12277 Prompt Injection as Role Confusion（02-23，J 0.72，「60% attack success against frontier models」，comment「ICML 2026」）、2602.23329 LLM Novice Uplift（02-26，J 0.72，生物两用风险的人类实验）、Obfuscation Atlas（J 0.70）；剩下一篇是 FrontierScience（I 0.76，前沿模型的新基准）。这里面有没有数字都有（本篇、Obfuscation Atlas 没有），而证据多、结论不涉及安全的 Empty Shelves、Reasoning Theater、2604.04064 都停在 0.68 以下。所以原因 10 的问题不只是分析类论文被 0.55–0.69 一档锚住，还有反方向：结论涉及前沿模型安全时，没有数字也能到 0.82。0.70–0.84 一档的「a careful analysis whose conclusion is not what people assume」在 1,308 篇里仍然没有单独把一篇不涉及安全的分析抬过 0.70。
 - **这篇的分数对不对**：对读者是对的（读者点名了它），按条文偏高。我不建议为它改规则：把本篇压回 0.70 以下的规则（例如「只有一个模型、没有数字的分析不过 0.70」）在 26 个池子里会同时压下本篇和 Obfuscation Atlas，两篇都是读者点名的论文。
 - **#82 新规则、P7**：S1 要「an attack or vulnerability demonstrated on deployed frontier products」，本篇不是攻击，不适用；S2、S3 不适用；分数不变。本池 554 篇切成 9 个子批次，出现最多的一个分数最多占 30%（b1）；本篇所在的 b5 有 39 个标签、14 个不同分数。没有命中。
+
+### 2604.12374 Nemotron 3 Super: Open, Efficient Mixture-of-Experts Hybrid Mamba-Transformer Model for Agentic Reasoning（批次 2026-04-14）——打分正确；ai-infra 0.60 也合乎评分表，可作 DeepSeek-V4 的对照
+
+- **标签**：llm A 0.92，`star_candidate` true，star_why「开放的 120B 混合 Mamba MoE，NVFP4 预训练」；ai-infra E（量化与高效推理）0.60。cats 为 cs.LG（主）、cs.AI、cs.CL；comment 为空；`affiliation` 为 NVIDIA（从标题的「Nemotron」认出）。
+- **排名**：llm 标签 140 篇、相关 121 篇中第 1，第 2 名 0.72（2604.13016），切线 0.62。ai-infra 相关 39 篇中第 5，0.60 有 4 篇（同分第 2），切线 0.55；本批 ai-infra 第 1 是上面提到的 Alps 训练报告（0.76）。
+- **热度**：`src` 只有 `arxiv`。
+- **为什么打对了**：llm 一侧，摘要写了「120 billion (active 12 billion)」「pre-trained … on 25 trillion tokens」「base, post-trained, and quantized checkpoints, are open-sourced on HuggingFace」，正对顶档。ai-infra 一侧，「the first model in the Nemotron 3 family to 1) be pre-trained in NVFP4」「include MTP layers for inference acceleration through native speculative decoding」「up to 2.2x and 7.5x higher inference throughput compared to GPT-OSS-120B and Qwen3.5-122B」是测出来的吞吐倍数，对照是别家的具名模型，比 DeepSeek-V4 只和自家前代比 FLOPs、KV cache 多一层证据，所以高 0.08；仍没写 GPU 和推理框架，停在 0.55–0.69 一档中间。
+- **#82 新规则、P7**：不变。本池 613 篇切成 10 个子批次，出现最多的一个分数最多占 24%（b8）；本篇所在的 b3 有 44 个标签、14 个不同分数，最多的占 20%。没有命中。
+- **建议**：不改。summary_zh「介绍 120B（激活 12B）混合 Mamba-Attention MoE 模型的 NVFP4 预训练、后训练与量化。」没写 2.2 倍、7.5 倍吞吐，支持 P8。S10 若采纳，本篇 ai-infra 会到 0.62–0.68。
+
+### 2606.19348 DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence（批次 2026-04-27）——llm 打分正确；ai-infra 0.52 是按 AI Infra 评分表打的分：摘要里能算作系统证据的只有和自家前代比的 FLOPs、KV cache 比例，它在 9 篇同分里靠池子顺序排第 15，正好在切线上
+
+- **标签**：llm A（技术报告与模型发布）0.95，`star_candidate` true，star_why「头部实验室旗舰 MoE 报告，百万上下文」；ai-infra B（推理服务）0.52，`star_candidate` false。cats 为 cs.CL（主）、cs.AI；comment 为空，没有录用信息；`code` 为空（摘要里有 HuggingFace 权重链接）；`affiliation` 为 DeepSeek（从标题认出，摘要和 comment 都没写机构）。summary_zh「DeepSeek-V4 预览版含 1.6T 与 284B 两个 MoE 模型，采用混合压缩注意力、mHC 与 Muon，支持 100 万 token 上下文。」，没写「27% FLOPs、10% KV cache」。
+- **llm 侧（打分正确）**：标签 180 篇、相关 137 篇中第 1，第 2 名是 2604.23747 SFT-then-RL（F，0.77），切线 0.58。摘要把顶档要的东西都写了：「DeepSeek-V4-Pro with 1.6T parameters (49B activated) and DeepSeek-V4-Flash with 284B parameters」「pre-train both models on more than 32T diverse and high-quality tokens」「redefines the state-of-the-art for open models」和权重链接，正对 0.85–1.00 一档的「A flagship model's technical report from a major lab」。和 Kimi K3、GLM-5 一样，这类论文的规则没有歧义。
+- **ai-infra 排名**：标签 57 篇、相关 39 篇、13 个不同分数。0.52 有 9 篇（相关里第 12–20 名），本篇在同分里排第 4，总名次第 15。按 `select.py` 重算：方向配额给了 A、D、C、B、I、F、H 七个方向（F、H 的名额是同为 0.52 的 Salca 和 AgenticCache），补位的 8 个名额最后一个落在本篇。**它是本期最后一篇入选的论文，靠的是池子顺序**：cats 带 cs.CL、cs.AI，排在第一组；同分的 2604.23647、ClusterFusion++、Tessera、MatchRDMA、Multi-Plane HyperX 排在它后面，被折叠。
+- **本批 ai-infra 各方向最高分**：A 0.68（2604.24073 FreeScale、2604.23838 JigsawRL）、D 0.66（2604.23466 CUDA Tile 评测）、C 0.62、B 0.62、I 0.55、F 0.52、H 0.52、E 0.48。没有 `star_candidate`。
+- **热度**：`src` 只有 `arxiv`；历史批次没有热度快照。
+- **诊断**：
+  - AI Infra 的评分表按摘要里的系统证据计分：「measured on real hardware at meaningful scale (which GPUs, how many, which models); fair baselines (compared against strong mainstream implementations such as vLLM, SGLang …)」。本篇摘要里属于系统一侧的只有一句：「In the one-million-token context setting, DeepSeek-V4-Pro requires only 27% of single-token inference FLOPs and 10% of KV cache compared with DeepSeek-V3.2」。这是 FLOPs 和显存占用的比例，不是在硬件上测的延迟或吞吐；对照是自家前代模型；没有 GPU、没有推理框架。对上的正是 0.45–0.54 一档的「Single-GPU or single-model evaluation, self-built or outdated baselines」。0.52 是规则的正确执行。
+  - 评分表里没有「出处」这一项。llm 的权重项写着「technical reports from major labs」，AI Infra 的没有对应的写法，0.85 一档的「A system running in production at a major lab or cloud」要求论文的研究对象是那个系统。classify.md 写明「Judge each topic independently against its own scope and scoring scale」，所以同一份报告在 llm 拿 0.95、在 ai-infra 拿 0.52 是按设计发生的。这和汇总原因 12 末尾 CUDA Agent 的情况一样：两个主题都打了标签，每个主题只按自己的维度计分。
+  - 我推测正文有大量系统内容（混合注意力的 kernel、百万 token 推理、训练基础设施），依据是摘要的「highly efficient in long-context scenarios」「routinely support one-million-token contexts」和后来的 2608.08482 FlashBoot（2026-08-10，ai-infra 0.77）专门在 NVL72 上做 DeepSeek-V4-Pro / Flash 的权重加载。但摘要没有写出这些内容，打标签的 agent 看不到。
+  - 同一份报告在 ai-infra 里打不打标签，在各个池子之间也不一致，这更像原因 7。35 个论文池里 llm A 方向 ≥0.70 的技术报告 19 篇，摘要写了系统一侧内容（效率数字、低精度训练、具名的训练 / 推理基础设施）的 11 篇，只有 3 篇打了 ai-infra 标签，分数都在 0.52–0.60：
+
+    | 论文 | llm | ai-infra | 摘要里的系统内容 |
+    |---|---|---|---|
+    | DeepSeek-V4（04-27） | A 0.95 | B 0.52，第 15 | 27% FLOPs、10% KV cache，对 V3.2 |
+    | Nemotron 3 Super（04-14） | A 0.92 | E 0.60，第 5 | NVFP4 预训练、MTP，吞吐是 GPT-OSS-120B 的 2.2 倍、Qwen3.5-122B 的 7.5 倍 |
+    | GLM-5（02-17） | A 0.90 | A 0.58，第 3 | 「a new asynchronous reinforcement learning infrastructure」，没有数字 |
+    | Kimi K3（07-27） | A 0.95 | 无 | 「infrastructure advances in multiple areas: algorithm-system co-design for KDA, perfectly balanced expert-parallel training …」，没有数字 |
+    | MiMo-V2-Flash（01-08） | A 0.86 | 无 | MTP 做投机解码，「2.6x decoding speedup」 |
+    | LongCat-Flash-Thinking-2601（01-27） | A 0.80 | 无 | 异步 RL 框架 DORA，「over 10,000 environments」 |
+    | Step 3.5 Flash（02-11） | A 0.82 | 无 | 3:1 滑窗注意力、MTP-3「to reduce the latency and cost」，没有数字 |
+    | Intern-S1-Pro、Macaron-V1、Motif 3、Beam | A 0.72–0.78 | 无 | 具名的 XTuner / LMDeploy、MinT、MXFP8、FP8/NVFP4 + 投机解码等，没有数字 |
+
+    原因在 scope 的相关性定义：「TRUE when the paper's OWN research object is the systems side of AI」，FALSE 里有「papers about model accuracy/capabilities with no systems or efficiency contribution」。技术报告的研究对象是模型，但带有效率贡献，两句都能套上，agent 各自判断。
+- **对比**：
+  - 2604.12973 An Engineering Journey Training Large Language Models at Scale on Alps（2026-04-14，ai-infra A 0.76，`star_candidate`）：同样是一次大模型训练的报告（70B 的 Apertus），但摘要的主体是基础设施：「on one of Europe's largest systems … powered by NVIDIA GH200 Grace Hopper Superchips」「We detail the challenges encountered in readying HPC infrastructure」。研究对象是训练系统，硬件写明了，所以到 0.76。它和 DeepSeek-V4 的差别在摘要写的是什么，不在出处。
+  - 2607.02518 GLM-5 Serving Parameter Tuning for OpenClaw（同批，B，0.53）：一份调 GLM-5 推理参数的技术报告，写了「a two-node, sixteen-GPU cluster」、吞吐「from 0.43 to 0.48 req/s」、TTFT「from 8.98 to 6.69 s」。证据是真实部署上测出来的，增益小，比 DeepSeek-V4 高 0.01，在池子里排在它前面。
+  - 2604.24647 DepthKV（同批，B，0.52，同分第 1）：层间分配 KV 预算的剪枝方法，「Across multiple models and tasks」，没有模型名和数字。和 DeepSeek-V4 同分，说明在 AI Infra 的表里，一份把 KV cache 压到前代 10% 的旗舰报告和一篇没有数字的 KV 剪枝论文是同一个位置。
+- **#82 新规则**：llm 不变（已是 0.95）。ai-infra 的 S4（编译器一档）不适用，分数不变。
+- **P7**：本池 871 篇切成 14 个子批次，出现最多的一个分数最多占 22%（b6）；本篇所在的 b5 有 39 个标签、18 个不同分数，最多的占 15%。没有命中。
+- **建议**：
+  1. ⭐ 不受影响。AI Infra 的 ⭐ 前提是「the paper's main contribution addresses a core AI-infra problem」，技术报告的主要贡献是模型，即使分数更高也过不了前提；本篇在同一天的 llm 期是头条 ⭐。损失只在 ai-infra 期的位置：它落在切线上，池子顺序稍有变化（比如 cats 只有 cs.LG）就会被折叠。
+  2. 可选（S10）：在 AI Infra 的 scope 里写明技术报告怎么处理：「A major lab's flagship model report whose abstract quantifies a system-side result (inference FLOPs, KV-cache, throughput or decoding speed against a named model, or low-precision pre-training) is relevant; score it 0.62–0.68 and never set `star_candidate` (the ⭐ prerequisite is not met)」。这样既定下了打不打标签，又让本篇稳进 ai-infra 期的前半。
+     - 误伤检查（35 个池子，llm A ≥0.70 的 19 篇报告）：同时满足「头部实验室旗舰」（按 llm ≥0.85 算）和「摘要量化了系统一侧结果」的是 DeepSeek-V4、Nemotron 3 Super、MiMo-V2-Flash 3 篇。DeepSeek-V4 0.52 → 0.62–0.68，第 15 → 第 4–9；Nemotron 0.60 → 0.62–0.68，第 5 → 第 2–4；MiMo-V2-Flash 新增标签，2026-01-08 的 ai-infra 相关 19 篇，它进前 5，挤出一篇 0.47。Kimi K3 的「2.5x improvement in overall scaling efficiency」是模型一侧的训练效率，GLM-5、LongCat、Step 3.5 Flash、Beam 等 8 篇只写了基础设施的名字或「reduce the latency」，没有数字，按条件都不命中。每个池子最多多 1 篇。
+     - 局限：「头部实验室」要 agent 从标题和 comment 判断，和 llm 的「technical reports from major labs」是同一个判断，原因 5 说过它覆盖不全（Engram 认不出 DeepSeek）。如果 agent 把 Motif 3、Beam 这类 0.70–0.80 的报告也算进来，命中会多一些，它们的摘要都没有数字，按条件不应命中。
+     - 不做也可以接受：本篇在 llm 期是头条，读者两个每日主题都看。我倾向于把 S10 列为可选、排在 S4、S8 之后。
+  3. summary_zh 漏写了「27% FLOPs、10% KV cache」，支持 P8。
 
 ### 2607.24653 Kimi K3: Open Frontier Intelligence（批次 2026-07-27）——打分正确
 
@@ -737,6 +786,75 @@ P1 要注意：回顾批次的 comment 带有当天还不存在的录用信息�
 - **#82 新规则**：不变。ai-infra v6 新增的编译器 / kernel 抽象一档不适用（本篇是服务运行时）。未采纳的 S7 针对推理算法，也不适用。
 - **P7（分数分布检查）**：本池 540 篇切成 9 个子批次，每批 10–43 个标签，出现最多的一个分数最多占 29%（b1）。本篇所在的 b4 有 23 个标签、17 个不同分数，最多的占 13%。**没有命中**。
 - **建议**：不改打分规则。本篇离 0.75 差的是 GPU、主流框架、代码三项，FlashBoot 说明写出来就能到；放宽会和「没写的算没有」冲突，也会把 ForkKV、Chorus 这类同样没点名基线的论文一起抬上去。日常运行里本篇以第 4 名出现在正文，⭐ 由主会话决定。summary_zh 没写「10 分钟降到 3.9 秒」，支持 P8。
+
+### 2604.13327 Event Tensor: A Unified Abstraction for Compiling Dynamic Megakernel（批次 2026-04-15）——进了前 15（第 2，D 方向第一），0.66 是规则的正确执行：摘要没有一个数字，没写 GPU、没点名对照；和 TIRx 出自同一组作者、拿同一个分，但 #82 的 S4 救不了它
+
+- **标签**：D（算子与编译），score 0.66，`star_candidate` false。cats 为 cs.DC（主）、cs.LG、cs.PL；comment 为「16 pages. 18 figures. accepted in MLSys 2026. References corrected」；`code` 为空；`affiliation` 为空。只有 ai-infra 一个标签。summary_zh「提出 Event Tensor 抽象与编译器，为动态形状和数据相关计算生成持久化 megakernel，降低 LLM 推理延迟和预热开销。」
+- **论文池里的版本**：「References corrected」说明这不是 v1。我推测 v1 就已经写了 MLSys 2026 录用，依据是 MLSys 的录用通知一般在会前几个月发出，4 月 15 日投稿时会议已经临近；这一点我没有核对（不联网）。所以和 TIRx 的 ASPLOS 2027 不同，这条录用信息当天大概率也能看到。
+- **排名**：标签 29 篇、相关 23 篇、11 个不同分数。本篇第 2，0.66 只有本篇一篇。切线 0.50（0.50 有 6 篇，第 10–15 名）。它也是 D 方向的最高分，方向配额本来就保证入选。**不存在进不进前 15 的问题**，问题只在没有 `star_candidate`：本批只有第 1 名 2605.23918（0.78）是提名。
+- **本批 ai-infra 各方向最高分**：G 0.78（2605.23918 Model Parking Tax）、D 0.66（本篇）、A 0.62、B 0.62、H 0.52、E 0.50、F 0.50。
+- **热度**：`src` 只有 `arxiv`。
+- **诊断**：
+  - 摘要里的结果只有一句：「Evaluations show that ETC achieves state-of-the-art LLM serving latency while significantly reducing system warmup overhead」。没有数字，没写 GPU，没写和哪个系统比（vLLM、SGLang、Mirage 一类 megakernel 系统都没出现），没有代码。按「evidence that is not stated (scale, baselines, release) counts as absent」，权重项的硬件、规模、基线、开源都算缺失。6 个池子 ai-infra 相关 204 篇里，摘要声称 state-of-the-art 的 39 篇，本篇是少数一个数字都没有的。0.66 在 0.55–0.69 一档的上沿，属于汇总的原因 1；我推测那几分来自 MLSys 录用和「unified compiler abstraction」的覆盖面。
+  - **和 TIRx 对照**。池子里存的作者（打标签时看不到）显示两篇的前几位作者基本相同：TIRx 是 Bohan Hou、Hongyi Jin、Guanjie Wang、…、Jinqi Chen，本篇是 Hongyi Jin、Bohan Hou、Guanjie Wang、Ruihang Lai、Jinqi Chen、Zihao Ye。两篇都是 D 方向 0.66，都有系统会议录用，都没有数字、没有代码、没写机构。这说明评分表对这一组作者的编译器工作给出的分数是稳定的，也说明原因 5（出处看不到）对两篇的作用一样。
+  - 但两篇的结果写法不同，所以 #82 的 S4 只覆盖 TIRx。S4 的条件是「claims to match or beat vendor libraries (cuBLAS / CUTLASS / FlashAttention class) on two or more kinds of current hardware, with code released or accepted at a systems venue」。TIRx 写的是「vendor-level performance across the latest GPUs and AI accelerators」，三条都满足；本篇是 megakernel 编译器，对照对象是整个推理服务的延迟，摘要只提到「Modern GPU workloads」，没有厂商库、只有一类硬件，只满足「accepted at a systems venue」一条。新加的权重句「matching vendor libraries counts as a fair baseline, and less hand-written low-level code counts as something reusable」也用不上。按 S4，本篇分数不变。
+  - 本篇的结果是推理服务的端到端延迟，按评分表应当和 B 方向一样，要点名 vLLM / SGLang 类基线才能过 0.70。它缺的就是这一项，和汇总里 Foundry 的情况相同。
+- **对比**：
+  - 2605.23918 The Model Parking Tax（G，0.78，第 1，`star_candidate`）：「18 days of production telemetry (335,267 idle samples, 14 H100 GPUs)」「controlled experiments on four architectures (H100, A100, L40S, B200)」「A single driver flag … recovers roughly 95-100% of this overhead」。生产遥测、四种 GPU、数字和「idle power depends not on the resident model but on whether a CUDA context exists」这一推翻常见做法的结论都有，命中 0.70 以上和「findings that change common beliefs」。
+  - 2604.13226 KV Packet（B，0.62）：comment「Accepted at NeurIPS 2026 … camera-ready」（4 月 15 日当天还没有，是回顾入库拿到新版本的又一例），有代码，点名了「Llama-3.1 and Qwen-3」和对照「CacheBlend, EPIC, and SAM-KV」，但没有数字、没写 GPU。证据比本篇具体，低 0.04。
+  - 2604.13847 SparseBalance（A，0.62）：「up to a 1.33× end-to-end speedup」，没写 GPU、模型和基线，没有代码。
+  - 跨批次：TIRx（2026-01-27，D，0.66，第 4）见上。
+- **#82 新规则**：S4 不适用（见诊断），分数不变。
+  - 误伤检查（S4 在本批和另外 5 个 4 月批次）：6 个池子 ai-infra 标签里摘要提到 compiler、vendor、cuBLAS、CUTLASS、Triton、MLIR、megakernel 等的有 29 篇，按 S4 的三个条件逐篇看，**0 篇命中**：TCL（04-14，0.55）跨 CPU 和 GPU，但对照是 Tenset-MLP，没有代码和录用；Forge-UGC（04-14，0.55）只有 Intel NPU 一类硬件；CODO（04-14，0.50）有 ISCA 2026 和代码，但只在 FPGA 上、对照是「SOTA frameworks」；AsyncSparse（04-20，0.56）超过 cuBLAS / cuSPARSE，但只有一类 GPU、没有代码和录用；AutoSP（04-30，0.72）跨 NVIDIA 和 AMD，对照是手写基线、没有代码和录用；CUDA Tile 评测（04-27，0.66）是评测不是新抽象；CuLifter（04-30，MICRO 2026）是二进制提升工具，不声称追平厂商库。
+- **P7**：本池 477 篇切成 8 个子批次，出现最多的一个分数最多占 26%（b3）；本篇所在的 b4 有 21 个标签、12 个不同分数，最多的占 19%。没有命中。
+- **建议**：不再加规则。把 S4 放宽成「编译器 / 抽象 + 系统会议录用 + 声称 state-of-the-art」就能覆盖本篇，限定 D 方向时 6 个池子只放进本篇，但那等于接受一句没有数字、没有对照的话，和「没写的算没有」的冲突比 S4 更大。本篇在日常运行里是第 2 名，⭐ 由主会话读全文后决定，损失和 TIRx 一样小。
+
+### 2604.17172 UCCL-Zip: Lossless Compression Supercharged GPU Communication（批次 2026-04-20）——本批第 1（单独 0.68），整批 63 篇相关论文没有一篇到 0.70：本篇有具名的 NCCL、vLLM 和两个数字，缺 GPU、规模和代码；标题改过，回顾拿到的是新版本
+
+- **标签**：C（通信与网络），score 0.68，`star_candidate` false。cats 为 cs.DC（主）、cs.AI；comment 为空；`code` 为空，摘要里也没有代码链接；`affiliation` 为空。只有 ai-infra 一个标签。summary_zh「把无损压缩集成进 GPU 点对点与集合通信原语，不改接口也不引入数值误差。」，没写 47.5%、10% 两个数字。
+- **论文池里的版本**：读者点名的 v1 标题是「CCCL: In-GPU Compression-Coupled Collective…」，池子里是现在的 UCCL-Zip，摘要里的「Uzip-P2P」「Uzip-NCCL」也是新名字，所以摘要很可能也改过。v1 的摘要我没有核对（不联网）。新标题多了「UCCL」这个项目名，我推测（依据是我自己的背景知识）UCCL 是一个开源的 GPU 通信库，新标题把本篇挂到了它下面；但摘要没写开源，star_why 和 summary_zh 也都没提，按规则开源这一项仍算缺失，看不出新标题抬了分。comment 为空，没有录用信息。所以和 TIRx 不同，新版本大概没有让分数偏高，仍按「回顾批次的分数是日常运行的上限」看。
+- **排名**：ai-infra 标签 83 篇、相关 63 篇、15 个不同分数。本篇第 1，0.68 只有本篇一篇（交给我的说明里写的「并列第 1」不对：第 2 名是两篇 0.66）。切线 0.56。C 方向最高分，入选没有问题；问题在于整批没有 `star_candidate`，`star hints` 为空。
+- **本批 ai-infra 各方向最高分**：C 0.68（本篇）、B 0.66（2604.16682 KAIROS）、D 0.66（2511.15915 AccelOpt，HF 补充）、F 0.63（2604.17862 M100）、E 0.60、H 0.58、A 0.58、Z 0.55、G 0.50、I 0.50。
+- **热度**：`src` 只有 `arxiv`。
+- **为什么本批最高只有 0.68**：
+  - 本批是 1,097 篇的大批次，切成 18 个子批次，每个子批次的 ai-infra 标签只有 1–10 个，各子批次的最高分在 0.46–0.68 之间。最高分出在本篇所在的 b9。
+  - 汇总原因 1 的规律在这一批同样成立：现行规则下 ≥0.75 的 ai-infra 论文都点名了 GPU 型号或主流框架，或写了生产负载。本批相关 63 篇里同时点名了 GPU 型号和主流框架的只有 SLO-Guard（A100、vLLM、有代码，0.58）和 Sarus Suite（H200、Megatron，0.50），它们的贡献本身小（服务参数调优、HPC 容器）。点名了 GPU 的 DuQuant++（Blackwell，0.58）、EcoShift（A100 / H100，0.45）也不高，说明点名 GPU 是必要条件、不是充分条件。整批没有一篇把「当前 GPU + 主流基线 + 大幅数字 + 代码」写全，所以没有 0.70 以上的论文，是这一批的摘要本身没有给出顶档要的证据，不是打分压低了。
+  - 本篇在这一批里证据最全：点名了 NCCL（「integrates compression into NCCL's persistent kernel model」），在 vLLM 上测了端到端（「reduces vLLM end-to-end inference latency by up to 10%」），在 RL 权重同步上有「up to 47.5%」。缺的是 GPU 型号和卡数、模型规模、代码。10% 的端到端收益也只是「gains of the expected size」。0.68 是 0.55–0.69 一档的上沿，规则执行正确。
+- **对比**：
+  - 2604.16682 KAIROS（B，0.66）：「an average of 27% (up to 39.8%) power reduction while meeting the performance targets」，没写 GPU、模型和基线，没有代码，比本篇低 0.02。
+  - 2511.15915 AccelOpt（D，0.66，HF 补充）：在 Trainium 1 / 2 上「from 49% to 61%」峰值吞吐占比，有代码。硬件和代码都有，但对照是自建的 NKIBench 和「Claude Sonnet 4」，不是主流实现。
+  - 2604.17862 M100（F，0.63）：comment「Accepted to appear at ISCA 2026 Industry Track」，摘要写了理想汽车的芯片，「outperforms GPGPU architectures in AD applications」，没有数字。F 方向在原因 11 里最高只有 0.60，本篇靠工业界量产芯片到 0.63。
+  - 跨批次：2604.05091 MegaTrain（04-07，0.76）写了「a single H200 GPU」「1.84× the training throughput of DeepSpeed ZeRO-3」；FlashBoot（08-10，0.77）写了 NVL72、SGLang、DeepSeek-V4 和代码。本篇如果摘要写了 GPU 型号和集群规模、并说明开源，按同样的规律可以到 0.75。
+- **#82 新规则**：不变。S4 针对编译器，本篇是通信库，不适用。
+- **P7**：本池 1,097 篇切成 18 个子批次，出现最多的一个分数最多占 40%（b5，43 个标签），没到 60%；本篇所在的 b9 有 35 个标签、11 个不同分数，最多的占 23%。没有命中。
+- **建议**：不改打分规则。本篇差的是 GPU、规模、代码三项，和 Foundry 一样。整批没有 `star_candidate` 时 ⭐ 由主会话从 shown 里决定，本篇是第 1 名，会被读到。summary_zh 没写两个数字，支持 P8。
+
+### 2604.19241 UniEP: Unified Expert-Parallel MoE MegaKernel for LLM Training（批次 2026-04-21）——进了前 15（第 3，A 方向第一），0.66 是规则的正确执行：写了 Hopper 集群，但加速只有 1.03–1.38 倍，对照没点名，没写模型和代码
+
+- **标签**：A（训练系统），score 0.66，`star_candidate` false。cats 只有 cs.DC；comment 为空，没有录用信息；`code` 为空；`affiliation` 为空。只有 ai-infra 一个标签。summary_zh「把 MoE 通信与计算融合进 MegaKernel 并保证数值一致，在 Hopper 集群上比现有工作快 1.03 到 1.38 倍。」
+- **排名**：ai-infra 标签 29 篇、相关 19 篇、11 个不同分数。本篇第 3，0.66 只有本篇一篇；前两名是两篇 0.68。切线 0.46（方向配额把 D 方向唯一的 0.46 Flash-SemiCRF 放了进来，按分数补位的最后一篇是 0.47）。A 方向最高分，入选没有问题；问题只在没有 `star_candidate`，本批 0 篇。
+- **本批 ai-infra 各方向最高分**：B 0.68（2604.19503 ReaLB）、E 0.68（2604.19157 SAW-INT4）、A 0.66（本篇）、I 0.55、H 0.50、F 0.50、D 0.46。
+- **热度**：`src` 只有 `arxiv`。
+- **诊断**：
+  - 摘要写了硬件「We evaluate UniEP on GPU clusters equipped with NVIDIA Hopper GPUs」，结果是「1.03$\times$-1.38$\times$ speedups over state-of-the-art work」。对照没有点名（DeepEP、Megatron 的 EP 实现、Comet 之类都没出现），卡数、模型、MoE 配置都没写，没有代码。Megatron-LM 在摘要里出现过一次，但是作为「adoption within production-grade frameworks like Megatron-LM remains conservative」的背景，不是对照。下限 1.03 倍说明有的配置几乎没有收益。按评分表，这是「A complete system or kernel with real-hardware numbers and fair baselines, improving a known technique」，0.55–0.69 一档，0.66 在上沿，属于原因 1。
+  - 本篇的另一项贡献是「a deterministic token ordering mechanism that guarantees numerical consistency with sequential execution」，即激进的通信计算重叠下仍和顺序执行逐位一致。这对生产训练有用，但评分表的权重项里没有「数值正确性」这一维，只能算进「something reusable」。我推测 agent 给的分数里已经算了这一点，依据是 summary_zh 专门写了「保证数值一致」。
+  - 出处看不到（原因 5）。池子里存的作者是 Size Zheng、Xuegui Zheng、Li-wen Chang、Jidong Zhai，我推测（依据是我自己的背景知识）这是做 MoE 通信重叠的工业界团队和清华的合作，摘要和 comment 都没写机构。
+- **对比**：
+  - 2604.19503 ReaLB（B，0.68，第 1）：「1.79$\times$ MoE compute speedup while limiting average accuracy degradation to within 1%」，用到「FP4 Tensor Cores」，没写 GPU 型号、模型和基线。比本篇少了具名硬件，但倍数更大，高 0.02。
+  - 2604.19157 SAW-INT4（E，0.68，第 2）：结论是「a simple design--token-wise INT4 quantization with block-diagonal Hadamard rotation--consistently achieves the best accuracy-efficiency trade-off」，并且「zero measurable end-to-end overhead」，有「findings that change common beliefs」的味道，没写模型和 GPU。
+  - 2604.19654 FEPLB（A，0.60）：「On GLM-5's MoE layers (128 experts, no auxiliary loss, up to 16 H100 GPUs)」「reduces the token straggler by 51-70%」，点名了 DeepEP 和 FasterMoE。具名的 GPU、卡数、模型、基线比本篇全，分数却低 0.06。我推测原因是 comment「6 pages」让它像短文，结果是 straggler 指标不是端到端加速；两篇在不同的子批次（b0、b2），由不同的 agent 打分，这 0.06 的差也有分数在 0.60–0.68 之间不稳定的成分（原因 2）。
+- **#82 新规则**：不变。本篇是训练系统，S4 的编译器一档不适用（它的「MegaKernel」「unified abstraction」是 EP 的实现方式，没有追平厂商库、跨硬件的说法）。
+- **P7**：本池 519 篇切成 9 个子批次，出现最多的一个分数占比最高的是 b8（4 个标签里 50%），标签不到 8 个，不检查；其余子批次最多 34%（b3）。本篇所在的 b2 有 38 个标签、14 个不同分数，最多的占 18%。没有命中。
+- **建议**：不改打分规则。1.03–1.38 倍、没有具名基线，本来就在 0.70 以下；写了 H100 卡数、模型和基线的 FEPLB 反而低 0.06，说明这一档里的排序有随机成分，但两篇都在前 15，不影响入选。日常运行里本篇是第 3 名，⭐ 由主会话决定。
+
+### 2604.27085 Efficient Training on Multiple Consumer GPUs with RoundPipe（批次 2026-04-30）——打分正确
+
+- **标签**：A（训练系统），score 0.75，`star_candidate` true，star_why「消费级 GPU 近零气泡流水线，开源且加速 2 倍」。cats 为 cs.DC（主）、cs.AI、cs.LG；comment 为 GitHub 和项目主页链接，没有录用信息；`code` 为 https://github.com/ITcarrot/RoundPipe。
+- **排名**：ai-infra 标签 30 篇、相关 21 篇中第 1，第 2 名 0.73（2604.26779，NeMo-RL 里做投机解码），第 3 名 0.72（AutoSP），切线 0.50。本批唯一的 `star_candidate`。
+- **热度**：`src` 只有 `arxiv`。
+- **为什么打对了**：摘要把评分表要的几样都写成了可核对的话：硬件和卡数「Evaluations on an 8$\times$ RTX 4090 server」，模型规模「when fine-tuning 1.7B to 32B models」，当前旗舰模型「enables LoRA fine-tuning of the Qwen3-235B model with 31K sequence length on a single server」，数字「1.48--2.16$\times$ speedups」，发布「RoundPipe has been open-sourced as a Python library」加 comment 里的仓库。和汇总里「≥0.75 的 ai-infra 论文都点名了 GPU 型号或主流框架」一致。
+- **值得记的一点**：对照只写成「state-of-the-art baselines」，没有点名；单台服务器也谈不上「cluster results」。所以 0.75 正好落在提名线上，再少一项就拿不到提名。和 MegaTrain（单卡，0.76）一样，agent 把「消费级 GPU / 单机」当成贡献本身，没有按「Single-GPU or single-model evaluation」压分，这是对的。
+- **#82 新规则、P7**：新规则都不适用，分数不变。本池 535 篇切成 9 个子批次，出现最多的一个分数最多占 21%（b6）；本篇所在的 b5 有 34 个标签、18 个不同分数，最多的占 18%。没有命中。
 
 ### 2609.37693 FP64 Is All You Want, INT8 Is All You Need, FP4/6/8 Is All You Have（批次 2026-11-27）——分数基本合理：话题在范围边缘，证据也偏薄；热度加分不给补充论文对它没有影响
 
