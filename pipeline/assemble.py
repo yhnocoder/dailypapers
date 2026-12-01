@@ -127,7 +127,8 @@ def main(topic_path, key, work):
         if not rec["abstract_zh"]:
             warn.append(f"{pid}: no abstract_zh")
         papers.append(rec)
-    papers.sort(key=lambda r: (-r["star"], -r["score"]))
+    order = list(must)  # the papers the issue was made for lead their group, in the order they were named
+    papers.sort(key=lambda r: (-r["star"], order.index(r["id"]) if r["id"] in must else len(order), -r["score"]))
     shown = set(sel["shown"])
     others = [line(pool[i]) for i in sel["others"]]
     related = shown | set(sel["others"])  # below the topic's min_score counts as excluded
