@@ -1,0 +1,4032 @@
+{
+ "topic": "ai-infra",
+ "date": "2026-04-30",
+ "batches": [
+  "2026-04-30"
+ ],
+ "batch": "arXiv 公布批次 2026-04-30（周四）",
+ "rules_version": "v6",
+ "overview": {
+  "guide": [
+   "本期最集中的话题是训练系统，从消费级显卡上的微调到 RL rollout 和长上下文训练都有。[[@2604.27085|RoundPipe]] 让 8 张 RTX 4090 微调大模型：权重全部放在 CPU 内存，流水线的各个 stage 不再固定在某张卡上，而是轮流派给空闲的 GPU，前向和反向按不同粒度切分，让每个 stage 耗时接近，从而把流水线气泡压下去。1.7B 到 32B 的全参数微调吞吐是最快基线的 1.48 到 2.16 倍，Qwen3-235B-A22B 的 LoRA 微调只有它能在 24 GB 的卡上跑起来。读它时要知道，这个倍数里有一部分来自一步滞后的异步优化器，基线都是同步更新，同步版只快 1.15 到 1.63 倍，论文也没有给 loss 曲线；CPU 内存要准备参数量的约 20 倍。",
+   "RL 训练方面，[[@2604.26779|一项 rollout 加速的研究]] 把投机解码接进 NeMo-RL，8B 模型同步 RL 时 rollout 吞吐提高 1.8 倍，因为投机解码不改变输出分布，训练语义不变；235B 规模的 2.5 倍是模拟器推算的。[[@2604.27089|AutoSP]] 用编译器自动给模型加上序列并行和针对长序列的激活重算，在 NVIDIA 和 AMD 上可训练的上下文分别延长 2.7 倍和 2.5 倍。[[@2604.27844|ZipCCL]] 利用训练中激活、梯度和参数近似高斯分布的特点做无损压缩集合通信，64 卡上端到端训练最多快 1.18 倍。",
+   "Agent 基础设施方面，[[@2604.28138|Crab]] 发现超过 75% 的 agent 轮次不会产生需要恢复的系统状态，于是用 eBPF 判断每一轮的实际影响，只在需要时给沙箱做检查点。"
+  ]
+ },
+ "funnel": [
+  [
+   "新论文（15 个 arXiv 分类 502 篇 + HF / HN 热门补充 33 篇）",
+   535
+  ],
+  [
+   "判定AI Infra相关",
+   21
+  ],
+  [
+   "入选",
+   15
+  ],
+  [
+   "⭐ 精读",
+   1
+  ]
+ ],
+ "papers": [
+  {
+   "id": "2604.27085",
+   "title": "Efficient Training on Multiple Consumer GPUs with RoundPipe",
+   "title_zh": "权重放进 CPU 内存，流水线 stage 轮流派给各张 GPU，8 张 4090 能 LoRA 微调 235B",
+   "affiliation": "清华大学",
+   "primary_cat": "cs.DC",
+   "direction": "A",
+   "star": true,
+   "score": 0.75,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.27085",
+    "pdf": "https://arxiv.org/pdf/2604.27085",
+    "code": "https://github.com/ITcarrot/RoundPipe"
+   },
+   "summary_zh": "轮转调度的近零气泡流水线并行，8 张 RTX 4090 上微调 1.7B-32B 模型加速 1.48-2.16 倍并开源。",
+   "abstract_zh": "在消费级 GPU 上微调大语言模型（LLM）成本效益很高，但受限于有限的显存和较慢的 PCIe 互联。流水线并行（PP）结合 CPU offloading 通过减少通信开销缓解了这些硬件瓶颈。然而，现有的 PP 调度存在一个固有局限，我们称之为 ==weight binding== 问题。把不均匀的模型 stage（例如很大的 LM head）绑定到 GPU 上，会把流水线的吞吐限制在负载最重的那块 GPU 的水平，造成严重的流水线气泡。本文提出 RoundPipe，一种在消费级 GPU 服务器上打破 weight binding 约束的新型流水线调度。RoundPipe 把 GPU 视为==无状态执行单元池==，以 round-robin 的方式在各设备间动态派发计算 stage，实现接近零气泡的流水线。为保证训练正确性和系统效率，RoundPipe 集成了感知优先级的传输调度引擎、Layerwise Model Consistency Protocol 和自动的层切分算法。在 8×RTX 4090 服务器上的评测表明，**微调 1.7B 到 32B 模型时，RoundPipe 比最先进的基线快 1.48–2.16 倍**。此外，**RoundPipe 能在单台服务器上以 31K 序列长度对 Qwen3-235B 模型做 LoRA 微调**。RoundPipe 已作为 Python 库开源。",
+   "abstract_en": "Fine-tuning Large Language Models (LLMs) on consumer-grade GPUs is highly cost-effective, yet constrained by limited GPU memory and slow PCIe interconnects. Pipeline parallelism combined with CPU offloading mitigates these hardware bottlenecks by reducing communication overhead. However, existing PP schedules suffer from an inherent limitation termed the \\textit{weight binding} issue. Binding uneven model stages (e.g., the LM head is large) to GPUs limits the pipeline's throughput to that of the GPU with the heaviest load, leading to severe pipeline bubbles. In this paper, we propose RoundPipe, a novel pipeline schedule that breaks the weight binding constraint on consumer GPU servers. RoundPipe treats GPUs as a pool of stateless execution workers and dynamically dispatches computation stages across devices in a round-robin manner, achieving a near-zero-bubble pipeline. To ensure training correctness and system efficiency, RoundPipe integrates a priority-aware transfer scheduling engine, a Layerwise Model Consistency Protocol, and an automated layer partitioning algorithm. Evaluations on an 8$\\times$ RTX 4090 server demonstrate that RoundPipe achieves 1.48--2.16$\\times$ speedups over state-of-the-art baselines when fine-tuning 1.7B to 32B models. Remarkably, RoundPipe enables LoRA fine-tuning of the Qwen3-235B model with 31K sequence length on a single server. RoundPipe has been open-sourced as a Python library.",
+   "batch": "2026-04-30",
+   "analysis": [
+    "在 24 GB 显存、只有 PCIe 互联的消费级 GPU 上微调大模型，常用办法是把参数、优化器状态和激活放到 CPU 内存（[[zero-offload|offload]]），多卡之间用流水线并行，省掉数据并行每层都要做的参数 all-gather。这条路线的代表 Mobius 用[[looped-pipeline-schedule|循环流水线调度]]，每个 stage 的权重和计算固定在一张卡上，论文把这种限制叫 ==weight binding==。问题在于各层轻重不一：LM head（把隐藏状态映射到词表的最后一层）比普通层重得多，stage 数又必须是 GPU 数的整数倍，整条流水线只能按最重那张卡的速度走，训 Llama-3.1-8B 时[[pipeline-bubble|流水线气泡]]最高到 30%。RoundPipe 的回答是：权重本来就存在 CPU 内存里、每次都要搬上 GPU，就没有理由把 stage 绑在某一张卡上。",
+    "具体做法是把 GPU 当成无状态的执行单元，主权重和 stage 边界的激活都留在 CPU 内存。RoundPipe 把一轮里的前向 stage 和反向 stage 排成一条连续序列，依次轮流派给 8 张卡，每张卡跑完这一轮所有 micro-batch 的这个 stage 再接下一个，下一轮从上一轮停下的那张卡接着派。反向带重计算，耗时约为前向的 3 倍，所以前后向按不同方式切分（==非对称切分==）：通常 3 层并成一个前向 stage，1 层就是一个反向 stage，让所有 stage 耗时大致相等。搬权重会不会拖慢计算，论文用 roofline 分析回答：序列长 2048 时，稠密模型单层前向的[[arithmetic-intensity]]在 batch 达到 8 后就超过 GPU 的拐点，PCIe 传输可以被计算盖住。",
+    "主实验在一台 8×RTX 4090 服务器上，全参数微调 1.7B 到 32B 的四个模型（Qwen3、Llama-3.1、GPT-OSS），并对 Qwen3-235B-A22B 做 [[lora]] 微调。基线是 DeepSpeed ZeRO-2、[[fsdp]]、ZeRO-Infinity、Megatron 的流水线并行和张量并行，以及 Mobius，各系统用相同的全局 batch 和全量[[activation-recomputation]]。在 1.7B 到 32B 上，RoundPipe 的吞吐是最快基线的 1.48–2.16 倍，能训的最长序列是次优基线的 4.7–7.3 倍（不计吞吐太低的 Megatron 张量并行）。**235B 的 LoRA 只有 RoundPipe 能在 24 GB 的卡上跑起来**，最长序列 31K。换到带 NVLink 的 8×A800，它是最佳基线的 0.98–1.47 倍，小模型上和数据并行基本打平。",
+    "加速的来源论文分开测了。用 4090 上实测的逐层耗时做模拟，同步更新的 RoundPipe 气泡比最好的已有调度少 23%–55%；打开[[staleness-1-async-optimizer|一步滞后的异步优化器]]后，迭代之间的气泡也消失，总气泡低于 4.5%。异步带来一个一致性问题：CPU 在后台更新权重时，GPU 已经在读下一步要用的权重。==Layerwise Model Consistency Protocol== 把同步粒度降到单层，第 1 层同步完就能开始下一步前向，比加全局屏障每次迭代省 2.6–14 秒。传输上，激活优先，参数和梯度切块填进激活传输的空隙，训 Llama-3.1-8B 时比简单预取快 1.15 倍。",
+    "**1.48–2.16 倍里有一部分来自异步优化器，而基线都是同步更新。**关掉异步的 RoundPipe-sync 只比最快基线快 1.15–1.63 倍，这才是训练语义相同时的收益。论文没有给 loss 曲线或下游精度，一步滞后不影响收敛完全引用前人结论；我觉得用异步模式前，至少要自己对照一条同步更新的 loss 曲线。气泡低于 4.5% 来自模拟器，不是实测 profile。这套做法还很吃 CPU 内存：约为参数量的 20 倍，Qwen3-32B 峰值用到 752 GB，测试机有 800 GB，所以「消费级」只指 GPU。此外实验都在单台 8 卡机器上，跨机扩展只停在讨论；吞吐测试的序列长度固定为 2048。",
+    "我觉得手里有多张 4090、5090，要全参微调 32B 以内模型、或给百 B 级 MoE 做 LoRA 的团队，可以把 RoundPipe 排在 DeepSpeed offload 和 Mobius 前面先试：它以 Python 库开源，接口只有 forward_backward() 和 step() 两个。配机器时先按参数量的 20 倍估 CPU 内存。做训练系统的人可以带走论文的核心论点：参数常驻 CPU 内存之后，stage 和 GPU 的绑定不再是通信上的必要约束，能训的最长序列也因此和卡数无关。"
+   ],
+   "star_reasons": [
+    "在 8×RTX 4090 和 8×A800 两台真机上，对比 DeepSpeed ZeRO-2/ZeRO-Infinity、FSDP、Megatron 流水线与张量并行、Mobius 六个主流基线，1.7B–32B 全参微调吞吐为最快基线的 1.48–2.16 倍（同步版 1.15–1.63 倍）",
+    "规模有意义：在 24 GB 的卡上用单台服务器 LoRA 微调 Qwen3-235B-A22B、序列长 31K，其余基线全部 OOM 或不支持",
+    "系统以 Python 库开源（github.com/ITcarrot/RoundPipe），接口只有 forward_backward() 和 step()"
+   ],
+   "figures": [
+    {
+     "src": "https://arxiv.org/html/2604.27085v2/rpp-schedule.svg",
+     "ref": "Figure 1",
+     "caption_zh": "12 层加一个 LM head（第 13 层）的模型在 4 张卡上训练。(a)(b) 是循环调度：stage 固定在卡上，分到 LM head 的那张卡最慢，其余卡只能空等。(c) 是 ==RoundPipe==：前向 3 层一个 stage、反向 1 层一个 stage，stage 依次轮流派给各张卡，空白几乎消失。",
+     "after": 2
+    },
+    {
+     "src": "https://arxiv.org/html/2604.27085v2/4090_throughput.svg",
+     "ref": "Figure 10",
+     "caption_zh": "8×RTX 4090 上五个模型的训练吞吐。最右两根是 RoundPipe 和关掉异步优化器的 RoundPipe-sync；**比较同步语义下的收益要看 sync 那根**。Qwen3-235B-LoRA 一组只有 RoundPipe 的两个版本跑通，基线全部 OOM 或不支持。",
+     "after": 3
+    },
+    {
+     "src": "https://arxiv.org/html/2604.27085v2/bubble_bar.svg",
+     "ref": "Figure 19",
+     "caption_zh": "按 4090 实测逐层耗时模拟的气泡比例，按填充、前后向切换、排空和 stage 内不均衡四类拆开。每组最右的 R 是 RoundPipe，低于 4.5%；注意这是模拟结果。"
+    },
+    {
+     "src": "https://arxiv.org/html/2604.27085v2/a800_throughput.svg",
+     "ref": "Figure 12",
+     "caption_zh": "8×A800 上的吞吐。小模型上数据并行借 NVLink 和 RoundPipe 打平，20B 以上 RoundPipe 领先；RoundPipe-4090 那根是 4090 上的结果，至少达到 A800 最佳框架的 76%。"
+    },
+    {
+     "src": "https://arxiv.org/html/2604.27085v2/operational_intensity.svg",
+     "ref": "Figure 5",
+     "caption_zh": "单层前向的[[arithmetic-intensity]]随 batch 变化，横线是各型 GPU 的拐点。稠密模型在 batch 达到 8 后就越过拐点，说明每次从 CPU 搬权重不会让计算等传输。"
+    },
+    {
+     "src": "https://arxiv.org/html/2604.27085v2/cost_efficiency.svg",
+     "ref": "Figure 14",
+     "caption_zh": "把吞吐换算成每十亿 token 的训练成本。4090 上比最好的基线便宜 30%–53%，价格按论文给的每小时 2.32 美元（4090 服务器）和 8.16 美元（A800 服务器）计。"
+    }
+   ],
+   "translation": {
+    "pdf": "https://dailypapers-files.awesomedays.workers.dev/papers/2604.27085v2/2604.27085v2.zh.pdf",
+    "zip": "https://dailypapers-files.awesomedays.workers.dev/papers/2604.27085v2/2604.27085v2_out.zip"
+   },
+   "boosted": "star"
+  },
+  {
+   "id": "2604.26779",
+   "title": "Accelerating RL Post-Training Rollouts via System-Integrated Speculative Decoding",
+   "title_zh": "通过系统集成的投机解码加速 RL 后训练 rollout",
+   "affiliation": "",
+   "primary_cat": "cs.LG",
+   "direction": "A",
+   "star": false,
+   "score": 0.73,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.26779",
+    "pdf": "https://arxiv.org/pdf/2604.26779",
+    "code": null
+   },
+   "summary_zh": "在 NeMo-RL 加 vLLM 中实现无损投机解码，8B 同步 RL 下 rollout 吞吐提升 1.8 倍。",
+   "abstract_zh": "前沿语言模型的 RL 后训练越来越受制于自回归的 rollout 生成，rollout 加速成为系统层面的核心挑战。许多现有的效率方法通过改变 rollout 或优化方式来提高吞吐，例如 off-policy 执行、replay 或低精度生成。我们研究将 ==speculative decoding== 作为 RL rollout 的无损加速手段，它能保持目标模型的输出分布不变。我们在 NeMo-RL 中以 vLLM 为后端实现了 speculative decoding，同时支持同步和异步流水线，使 rollout 过程中可以进行 speculation。这一收益适用于多种 speculation 机制，例如预训练的 MTP head、小型外部 draft 模型，甚至是传统上在 RL 阶段之后才使用的 Eagle3 等技术。这为在 RL 训练内部使用最先进的 speculative decoding 提供了一条部署路径。在 8B 规模、同步 RL 的推理后训练任务中，speculative decoding 使 **rollout 吞吐提升 1.8 倍**。借助高保真性能模拟器，我们预测将 speculative decoding 与异步 RL 结合，在 235B 规模上可获得最高 **2.5 倍的端到端训练加速**。",
+   "abstract_en": "RL post-training of frontier language models is increasingly bottlenecked by autoregressive rollout generation, making rollout acceleration a central systems challenge. Many existing efficiency methods improve throughput by changing the rollout or optimization regime, for example, through off-policy execution, replay, or lower-precision generation. We study speculative decoding as a lossless acceleration primitive for RL rollouts that preserves the target model's output distribution. We implement speculative decoding in NeMo-RL with a vLLM backend, supporting both synchronous and asynchronous pipelines and enabling speculation during RL rollouts. This benefit is realizable across speculation mechanisms, such as pretrained MTP heads, small external draft models or even techniques such as Eagle3, which are traditionally applied after RL phase. This yields a deployment path for state-of-the-art speculative decoding inside RL training. In a reasoning post-training workload at 8B scale under synchronous RL, speculative decoding improves rollout throughput by 1.8x. Using a high-fidelity performance simulator, we project that combining speculative decoding with asynchronous RL yields up to 2.5x end-to-end training speedup at 235B scale.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.27089",
+   "title": "AutoSP: Unlocking Long-Context LLM Training Via Compiler-Based Sequence Parallelism",
+   "title_zh": "AutoSP：通过基于编译器的序列并行解锁长上下文 LLM 训练",
+   "affiliation": "",
+   "primary_cat": "cs.LG",
+   "direction": "A",
+   "star": false,
+   "score": 0.72,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.27089",
+    "pdf": "https://arxiv.org/pdf/2604.27089",
+    "code": null
+   },
+   "summary_zh": "编译器自动加入序列并行与长上下文感知激活检查点，在 NVIDIA 和 AMD 上训练上下文最长扩大 2.7 倍和 2.5 倍。",
+   "abstract_zh": "大语言模型（LLM）在长上下文任务中展现出巨大价值，这类任务需要处理由数万到数十万 token 组成的提示。然而，现有的 LLM 训练库没有提供易用的抽象来优化长上下文训练，而是侧重于通过 ZeRO-3/FSDP、张量并行和流水线并行来优化大参数量模型。这迫使用户重写 LLM 训练库，才能把序列并行等各种复杂的长上下文优化组合进训练流程，既需要深入的专业知识，也降低了开发效率。为解决这些问题，我们提出 AutoSP，首个自动优化 LLM 长上下文训练的方案。AutoSP 编译模型并应用一组有针对性的优化：==自动序列并行==和==长上下文感知的 activation checkpointing==，在吞吐开销可忽略的前提下大幅提升 LLM 的可训练上下文长度。评测表明，AutoSP 同时支持 NVIDIA 和 AMD 硬件，相比有竞争力的手写基线，训练上下文长度分别最多提升 **2.7 倍和 2.5 倍**，运行时性能开销可忽略。",
+   "abstract_en": "Large-language-models (LLMs) demonstrate enormous utility in long-context tasks which require processing prompts that consist of tens to hundreds of thousands of tokens. However, existing LLM training libraries do not provide easy to use abstractions to optimize for long-context training, instead focusing on optimizations for models with large parameter counts through ZeRO-3/FSDP, Tensor and Pipeline parallelism. This forces users to rewrite LLM training libraries to incorporate compositions of various complex long-context optimizations, such as sequence-parallelism, to training pipelines; a process that requires in-depth expertise, reducing developer productivity. To tackle these challenges, we introduce AutoSP: the first automated solution to automatically optimize LLM training for longer-contexts. AutoSP compiles models and applies a targeted set of optimizations: automated sequence parallelism, and long-context aware activation-checkpointing, to drastically enhance LLM trainability at negligible cost to throughput. Our evaluation demonstrates AutoSP's capability on both NVIDIA and AMD hardware, increasing training contexts by upto 2.7$\\times$ and 2.5$\\times$ respectively over competitive hand-written baseline at negligible cost to runtime performance.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.28138",
+   "title": "Crab: A Semantics-Aware Checkpoint/Restore Runtime for Agent Sandboxes",
+   "title_zh": "Crab：面向智能体沙箱的语义感知检查点与恢复运行时",
+   "affiliation": "",
+   "primary_cat": "cs.OS",
+   "direction": "H",
+   "star": false,
+   "score": 0.62,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.28138",
+    "pdf": "https://arxiv.org/pdf/2604.28138",
+    "code": null
+   },
+   "summary_zh": "弥合智能体与操作系统的语义鸿沟，按需做沙箱检查点，支持容错与 RL rollout 分支",
+   "abstract_zh": "自主 agent 通过沙箱容器和 microVM 执行操作，其状态涵盖文件系统、进程和运行时产物。容错、spot 执行、RL rollout 分支和安全回滚都需要对这些状态做检查点与恢复（C/R），但现有方法处于两个极端：应用层恢复能保留聊天历史，却会漏掉操作系统侧的副作用；而每轮完整做检查点虽然正确，在高密度共置下代价过高。根源在于 agent 与 OS 之间的语义鸿沟：agent 框架看得到工具调用，却看不到其 OS 层效果；OS 看得到状态变化，却缺少轮次级别的上下文来判断哪些与恢复相关。这一鸿沟掩盖了大量稀疏性：**超过 75% 的 agent 轮次不产生与恢复相关的状态**，因此大多数检查点是不必要的。Crab（Checkpoint-and-Restore for Agent SandBoxes）是一个透明的宿主侧运行时，无需修改 agent 或 C/R 后端即可弥合这一鸿沟。基于 eBPF 的检查器对每一轮在 OS 层可见的效果进行分类，以决定检查点粒度；协调器把检查点与轮次边界对齐，并让 C/R 与 LLM 等待时间重叠；宿主范围的引擎则调度各共置沙箱之间的检查点流量。在 shell 密集型和代码修复类负载上，Crab 将恢复正确率从 8%（仅聊天记录）提高到 100%，**检查点流量最多减少 87%**，且与无故障执行相比时间开销在 1.9% 以内。",
+   "abstract_en": "Autonomous agents act through sandboxed containers and microVMs whose state spans filesystems, processes, and runtime artifacts. Checkpoint and restore (C/R) of this state is needed for fault tolerance, spot execution, RL rollout branching, and safe rollback-yet existing approaches fall into two extremes: application-level recovery preserves chat history but misses OS-side effects, while full per-turn checkpointing is correct but too expensive under dense co-location. The root cause is an agent-OS semantic gap: agent frameworks see tool calls but not their OS effects; the OS sees state changes but lacks turn-level context to judge recovery relevance. This gap hides massive sparsity: over 75% of agent turns produce no recovery-relevant state, so most checkpoints are unnecessary. Crab (Checkpoint-and-Restore for Agent SandBoxes) is a transparent host-side runtime that bridges this gap without modifying agents or C/R backends. An eBPF-based inspector classifies each turn's OS-visible effects to decide checkpoint granularity; a coordinator aligns checkpoints with turn boundaries and overlaps C/R with LLM wait time; and a host-scoped engine schedules checkpoint traffic across co-located sandboxes. On shell-intensive and code-repair workloads, Crab raises recovery correctness from 8% (chat-only) to 100%, cuts checkpoint traffic by up to 87%, and stays within 1.9% of fault-free execution time.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.27844",
+   "title": "ZipCCL: Efficient Lossless Data Compression of Communication Collectives for Accelerating LLM Training",
+   "title_zh": "ZipCCL：面向LLM训练加速的集合通信无损数据压缩",
+   "affiliation": "",
+   "primary_cat": "cs.DC",
+   "direction": "C",
+   "star": false,
+   "score": 0.6,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.27844",
+    "pdf": "https://arxiv.org/pdf/2604.27844",
+    "code": null
+   },
+   "summary_zh": "利用训练通信数据近似高斯分布的特点，对集合通信做无损压缩以降低训练通信开销。",
+   "abstract_zh": "通信已成为大语言模型（LLM）分布式训练的关键瓶颈。尽管已有大量方法试图降低通信开销，无损压缩的潜力却一直未被充分挖掘，原因是压缩和解压的开销通常大于减少通信量带来的收益。我们观察到，训练中的通信数据（包括激活、梯度和参数）通常近似服从高斯分布，这是数据压缩的一个关键特征。据此我们提出 ZipCCL，一个面向 LLM 训练的无损压缩集合通信库。ZipCCL 包含三项新技术：（1）有理论依据的 ==exponent coding==，利用 LLM 张量的高斯分布加速压缩，无需昂贵的在线统计；（2）GPU 优化的压缩与解压 kernel，精心设计访存模式，并通过感知通信的数据布局实现流水；（3）自适应通信策略，根据负载模式和系统特性动态切换集合通信操作。在 64 卡 GPU 集群上使用 mixture-of-experts 和稠密 Transformer 模型评测，ZipCCL 最多将**通信时间缩短 1.35 倍**，**端到端训练最多加速 1.18 倍**，且不影响模型质量。",
+   "abstract_en": "Communication has emerged as a critical bottleneck in the distributed training of large language models (LLMs). While numerous approaches have been proposed to reduce communication overhead, the potential of lossless compression has remained largely underexplored since compression and decompression typically consume larger overheads than the benefits of reduced communication traffic. We observe that the communication data, including activations, gradients and parameters, during training often follows a near-Gaussian distribution, which is a key feature for data compression. Thus, we introduce ZipCCL, a lossless compressed communication library of collectives for LLM training. ZipCCL is equipped with our novel techniques: (1) theoretically grounded exponent coding that exploits the Gaussian distribution of LLM tensors to accelerate compression without expensive online statistics, (2) GPU-optimized compression and decompression kernels that carefully design memory access patterns and pipeline using communication-aware data layout, and (3) adaptive communication strategies that dynamically switch collective operations based on workload patterns and system characteristics. Evaluated on a 64-GPU cluster using both mixture-of-experts and dense transformer models, ZipCCL reduces communication time by up to 1.35$\\times$ and achieves end-to-end training speedups of up to 1.18$\\times$ without any impact on model quality.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.27467",
+   "title": "ScaleBox: Enabling High-Fidelity and Scalable Code Verification for Large Language Models",
+   "title_zh": "ScaleBox：为大语言模型提供高保真可扩展的代码验证",
+   "affiliation": "",
+   "primary_cat": "cs.SE",
+   "direction": "H",
+   "star": false,
+   "score": 0.55,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.27467",
+    "pdf": "https://arxiv.org/pdf/2604.27467",
+    "code": "https://github.com/icip-cas/ScaleBox"
+   },
+   "summary_zh": "提出支持特殊评测生成与多节点并行执行的代码沙箱，服务 RL 训练与评测。",
+   "abstract_zh": "代码沙箱已成为提升大语言模型编码能力的关键基础设施，为 RL 训练和评测提供可验证的反馈。然而，现有系统在高并发负载下无法同时保证验证的准确性和效率。我们提出 ScaleBox，一个高保真、可扩展的系统，用于解决大规模代码训练中的这些局限。ScaleBox 引入了==自动化的 special-judge 生成与管理==、跨测试用例的细粒度并行执行以及无缝的多节点协同，还提供配置驱动的评测套件以保证基准测试可复现。一系列实验表明，ScaleBox 显著提升了代码验证的准确性和效率。进一步的 RLVR 实验显示，ScaleBox 大幅提升了 LiveCodeBench 上的表现和训练稳定性，明显优于启发式匹配的基线。ScaleBox 提供可靠的高吞吐基础设施，有助于大规模代码训练方面更有效的研究与开发。",
+   "abstract_en": "Code sandboxes have emerged as a critical infrastructure for advancing the coding capabilities of large language models, providing verifiable feedback for both RL training and evaluation. However, existing systems fail to provide accurate verification and efficiency under high-concurrency workloads. We present ScaleBox, a high-fidelity and scalable system designed to address these limitations in large-scale code training. ScaleBox introduces automated special-judge generation and management, fine-grained parallel execution across test cases with seamless multi-node coordination, and a configuration-driven evaluation suite for reproducible benchmarking. A series of experiments demonstrates that ScaleBox significantly enhances code verification accuracy and efficiency. Our further RLVR experiments show that ScaleBox substantially improves both performance on LiveCodeBench and training stability, significantly outperforming heuristic-matching baselines. By providing a reliable and high-throughput infrastructure, ScaleBox facilitates more effective research and development in large-scale code training.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.27476",
+   "title": "EdgeFM: Efficient Edge Inference for Vision-Language Models",
+   "title_zh": "EdgeFM：面向视觉语言模型的高效边缘推理",
+   "affiliation": "",
+   "primary_cat": "cs.CV",
+   "direction": "B",
+   "star": false,
+   "score": 0.52,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.27476",
+    "pdf": "https://arxiv.org/pdf/2604.27476",
+    "code": null
+   },
+   "summary_zh": "提出由 Agent 搜索调优 kernel 的轻量边缘 VLM/LLM 推理框架。",
+   "abstract_zh": "视觉语言模型（VLM）在边缘工业应用中展现出很强的适用性，但其部署受到确定性低延迟和资源受限下稳定执行这两项要求的严重制约。现有框架要么依赖臃肿的通用设计，要么迫使开发者进入不透明、绑定特定硬件的闭源生态，导致硬件锁定和跨平台适配性差。我们观察到，现代 AI agent 能高效搜索并调优配置，为标准 LLM 算子生成高度优化的底层 kernel。基于此，我们提出 EdgeFM，一个轻量的、由 agent 驱动的 VLM/LLM 推理框架，面向跨平台的工业边缘部署。EdgeFM 去掉非必要功能以降低单请求延迟，并把 agent 调优得到的 kernel 优化封装为模块化的、可复用的 ==skill 库==。开发者可以直接调用这些 skill，而不必等待闭源实现，从而有效缩小了长期由专有工具链主导的性能差距。该框架原生支持 x86 和 NVIDIA Orin SoC 等主流平台，并在国产地平线 Journey 平台上实现了首个端到端 VLA 部署，增强了跨平台可移植性。在大多数情况下，它的推理性能明显优于传统的厂商专用工具链，在 NVIDIA Orin 平台上相比 TensorRT-Edge-LLM 最高取得 **1.49 倍加速**。实验结果表明，EdgeFM 的端到端推理性能表现良好，为多样的边缘工业场景提供了开源的、生产级的解决方案。",
+   "abstract_en": "Vision-language models (VLMs) have demonstrated strong applicability in edge industrial applications, yet their deployment remains severely constrained by requirements for deterministic low latency and stable execution under resource limitations. Existing frameworks either rely on bloated general-purpose designs or force developers into opaque, hardware-specific closed-source ecosystems, leading to hardware lock-in limitation and poor cross-platform adaptability. Observing that modern AI agents can efficiently search and tune configurations to generate highly optimized low-level kernels for standard LLM operators, we propose EdgeFM, a lightweight, agent-driven VLM/LLM inference framework tailored for cross-platform industrial edge deployment. EdgeFM removes non-essential features to reduce single-request latency, and encapsulates agent-tuned kernel optimizations as a modular library of reusable skills. By allowing direct invocation of these skills rather than waiting for closed-source implementations, it effectively closes the performance gap long dominated by proprietary toolchains. The framework natively supports mainstream platforms including x86 and NVIDIA Orin SoCs, and represents the first end-to-end VLA deployment on the domestic Horizon Journey platform, enhancing cross-platform portability. In most cases, it yields clearly better inference performance than conventional vendor-specific toolchains, achieving up to 1.49 times speedup over TensorRT-Edge-LLM on the NVIDIA Orin platform. Experimental results show that EdgeFM delivers favorable end-to-end inference performance, providing an open-source, production-grade solution for diverse edge industrial scenarios.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.27396",
+   "title": "VitaLLM: A Versatile, Ultra-Compact Ternary LLM Accelerator with Dependency-Aware Scheduling",
+   "title_zh": "VitaLLM：带依赖感知调度的通用超紧凑三值 LLM 加速器",
+   "affiliation": "",
+   "primary_cat": "cs.AR",
+   "direction": "F",
+   "star": false,
+   "score": 0.52,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.27396",
+    "pdf": "https://arxiv.org/pdf/2604.27396",
+    "code": null
+   },
+   "summary_zh": "软硬件协同设计三值 LLM 推理加速器，采用双核计算策略与依赖感知调度。",
+   "abstract_zh": "在资源受限的边缘设备上部署大语言模型（LLM）面临内存带宽和功耗两大瓶颈。三值量化（如 BitNet b1.58）虽然大幅缩小了模型体积，但直接部署在通用硬件上会受到负载不均衡、带宽受限的解码以及严格数据依赖的阻碍。为应对这些挑战，我们提出 VitaLLM，一个软硬件协同设计、面向高效三值 LLM 推理的加速器。我们引入异构的 ==Dual-Core Compute Strategy==，让专用于大规模三值投影的 TINT-Core 与负责混合精度注意力的统一 BoothFlex-Core 协同工作，在计算受限的 prefill 阶段和带宽受限的 decode 阶段都保持高利用率。此外，我们设计了 ==Leading One Prediction（LOP）==机制来剪除冗余的 Key-Value（KV）cache 读取，并提出 Dependency-Aware Scheduling 框架来隐藏非线性算子的延迟。在 TSMC 16nm 工艺下实现，VitaLLM 在 0.223 mm$^2$ 的超小面积和 65.97 mW 的功耗下达到 **70.70 tokens/s 的解码吞吐**，品质因数（FOM）为 **17.4 TOPS/mm$^2$/W**，明显优于最先进的加速器。最后，我们探索了一种扩展的 bit-serial 设计（BoothFlex-BS），以展示该架构对精度可变推理的适应性。",
+   "abstract_en": "Deploying Large Language Models (LLMs) on resource-constrained edge devices faces critical bottlenecks in memory bandwidth and power consumption. While ternary quantization (e.g., BitNet b1.58) significantly reduces model size, its direct deployment on general-purpose hardware is hindered by workload imbalance, bandwidth-bound decoding, and strict data dependencies. To address these challenges, we propose \\textbf{VitaLLM}, a hardware-software co-designed accelerator tailored for efficient ternary LLM inference. We introduce a heterogeneous \\textbf{Dual-Core Compute Strategy} that synergizes specialized TINT-Cores for massive ternary projections with a unified BoothFlex-Core for mixed-precision attention, ensuring high utilization across both compute-bound prefill and bandwidth-bound decode stages. Furthermore, we develop a \\textbf{Leading One Prediction (LOP)} mechanism to prune redundant Key-Value (KV) cache fetches and a \\textbf{Dependency-Aware Scheduling} framework to hide the latency of nonlinear operations. Implemented in TSMC 16nm technology, VitaLLM achieves a decoding throughput of 70.70 tokens/s within an ultra-compact area of 0.223 mm$^2$ and a power consumption of 65.97 mW. The design delivers a superior Figure of Merit (FOM) of 17.4 TOPS/mm$^2$/W, significantly outperforming state-of-the-art accelerators. Finally, we explore an extended bit-serial design (BoothFlex-BS) to demonstrate the architecture's adaptability for precision-agile inference.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2608.14550",
+   "title": "FLOPs vs Real Work: The Importance of Replication in AI Efficiency Assessment",
+   "title_zh": "FLOPs与真实工作量：AI效率评估中复现的重要性",
+   "affiliation": "",
+   "primary_cat": "cs.AI",
+   "direction": "I",
+   "star": false,
+   "score": 0.5,
+   "links": {
+    "abs": "https://arxiv.org/abs/2608.14550",
+    "pdf": "https://arxiv.org/pdf/2608.14550",
+    "code": null
+   },
+   "summary_zh": "在更新硬件上复现α-FLOPs估计实验，检验FLOPs与执行时间的关系。",
+   "abstract_zh": "由于模型规模庞大、能耗高、环境代价大，AI 效率近来在学界和业界都备受关注。报告浮点运算次数（FLOPs）是评估计算成本的传统做法，但 FLOPs 与执行时间的关系并不简单：FLOPs 相同的层，执行时间可能不同，因为有些操作更容易并行化。本文复现了一项提出 $α-FLOPs$ 估计公式的研究中的原始实验，以验证其结果在更新、更强的硬件上是否依然适用。复现过程中，我们发现原研究提供的复现材料存在局限，包括缺少具体的依赖信息，回归数据也不透明。我们的结果验证了原文的论点：仅凭原始 FLOPs 不适合衡量执行时间，因为空间维度比 kernel 维度更容易并行化。然而，细粒度测量表明，二者的关系远比先前展示的复杂：**新硬件上的执行时间出现不稳定和不连续，包括跳变和振荡，而 $α-FLOPs$ 公式普遍会低估它们**。总体而言，这项工作验证了原研究的经验结论，但在应用 $α-FLOPs$ 估计时得到了负面结果。我们还强调，对依赖硬件的效率评估研究而言，完整、准确的复现包至关重要，并为我们的实现提供了完整的复现包，以便后续研究。",
+   "abstract_en": "AI efficiency has recently taken the spotlight in both academy and industry due to massive model scales, high energy demands, and environmental costs. While reporting Floating Point Operations (FLOPs) is a traditional approach for assessing computational costs, the relationship between FLOPs and execution time is not straightforward, as layers with the same number of FLOPs may not have the same execution time because some operations are more easily parallelized than others. This paper sets out to replicate the original experiments from a study that proposed the $α-FLOPs$ estimation formula to verify whether the results remain applicable on newer, more powerful hardware. During the replication process, we identify limitations in the replication materials provided by the original study, including a lack of specific dependency details and transparency regarding regression data. Our results validate the thesis that raw FLOPs alone are not an appropriate metric for execution time, as spatial dimensions remain more easily parallelized than kernel dimensions. However, fine-grained measurements reveal that the relationship is much less straightforward than previously shown, with newer hardware exhibiting instabilities and discontinuities in execution time, including jumps and oscillations, that the $α-FLOPs$ formula generally underestimates. Ultimately, this work validates the empirical findings from the original study but shows negative results when applying the $α-FLOPs$ estimation. We also highlight the critical need for complete and accurate replication packages for research on hardware-dependent efficiency assessment and provide a complete replication package for our implementation to facilitate further study.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.27855",
+   "title": "AI Inference as Relocatable Electricity Demand: A Latency-Constrained Energy-Geography Framework",
+   "title_zh": "AI推理作为可迁移的电力需求：延迟约束下的能源地理框架",
+   "affiliation": "",
+   "primary_cat": "cs.DC",
+   "direction": "G",
+   "star": false,
+   "score": 0.5,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.27855",
+    "pdf": "https://arxiv.org/pdf/2604.27855",
+    "code": null
+   },
+   "summary_zh": "把地理分布式AI推理的放置建模为带延迟约束的优化问题。",
+   "abstract_zh": "AI 推理正在成为一种持续存在且地理分布广泛的电力需求来源。与许多传统电力负载不同，只要延迟、状态局部性、容量和监管约束仍可接受，推理负载有时可以在远离面向用户的服务位置执行。本文研究在什么情况下，这种计算的数字化迁移可以被理解为受延迟约束的电力需求迁移。我们为地理分布式 AI 推理建立了一个能源-地理框架。该框架对客户端、服务节点和计算节点三层架构建模，并把推理放置表述为一个约束优化问题，涉及电价、边际碳强度、电源使用效率（PUE）、计算容量、网络延迟和迁移摩擦。其中的关键对象是==能源-延迟前沿==（energy-latency frontier）：放宽推理延迟预算所释放的边际成本和碳收益。本文有四项贡献。第一，区分了物理电力传输与耗电计算的数字化迁移。第二，提出了带有可行性掩码和迁移摩擦的地理分布式推理放置模型。第三，引入了运行指标，包括可迁移推理需求、延迟能源回报（energy return on latency）、延迟碳回报（carbon return on latency）和迁移盈亏平衡条件。第四，在具有代表性的全球计算区域上给出了透明的简化模拟，展示不同的延迟容忍度如何把负载划分为本地、区域和能源导向三个执行层。结果表明，**放宽延迟能扩大可行的地理范围，而迁移摩擦、出口流量成本、状态局部性、法律约束和容量限制会大幅削减实际收益**。",
+   "abstract_en": "AI inference is becoming a persistent and geographically distributed source of electricity demand. Unlike many traditional electrical loads, inference workloads can sometimes be executed away from the user-facing service location, provided that latency, state locality, capacity, and regulatory constraints remain acceptable. This paper studies when such digital relocation of computation can be interpreted as latency-constrained relocation of electricity demand. We develop an energy-geography framework for geo-distributed AI inference. The framework models a three-layer architecture of clients, service nodes, and compute nodes, and formulates inference placement as a constrained optimization problem over electricity prices, marginal carbon intensity, power usage effectiveness, compute capacity, network latency, and migration frictions. The key object is the energy-latency frontier: the marginal cost and carbon benefit unlocked by relaxing inference latency budgets. The paper makes four contributions. First, it distinguishes physical electricity transmission from digital relocation of electricity-consuming computation. Second, it formulates a geo-distributed inference placement model with feasibility masks and migration frictions. Third, it introduces operational metrics, including relocatable inference demand, energy return on latency, carbon return on latency, and a relocation break-even condition. Fourth, it provides a transparent stylized simulation over representative global compute regions to show how heterogeneous latency tolerance separates workloads into local, regional, and energy-oriented execution layers. The results show that latency relaxation expands feasible geography, while migration frictions, egress costs, state locality, legal constraints, and capacity limits can sharply reduce realized benefits.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.27985",
+   "title": "Exploring Sparse Matrix Multiplication Kernels on the Cerebras CS-3",
+   "title_zh": "在Cerebras CS-3上探索稀疏矩阵乘法内核",
+   "affiliation": "",
+   "primary_cat": "cs.DC",
+   "direction": "F",
+   "star": false,
+   "score": 0.5,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.27985",
+    "pdf": "https://arxiv.org/pdf/2604.27985",
+    "code": null
+   },
+   "summary_zh": "研究Cerebras CS-3处理超出片上存储的大稀疏矩阵乘法的性能。",
+   "abstract_zh": "近年来，新型 AI 加速器已成为 GPU 在 AI 模型训练和推理上有前景的替代方案。Cerebras CS-3 就是其中之一，它在机器学习以及分子动力学、地震模拟等科学计算应用上都表现出很强的性能。Cerebras 系统在稠密负载上的优势已有充分验证，但它在稀疏负载上的潜力尚不清楚，尤其是那些以稠密格式表示时无法放进设备的大矩阵。然而，线性方程组求解器和图神经网络等许多应用都依赖大型稀疏矩阵。本文朝着理解 CS-3 平台如何处理稀疏运算迈出一步：我们在 Cerebras CS-3 上研究两个关键的稀疏线性代数内核，即稀疏-稠密矩阵乘法（SpMM）和采样稠密-稠密矩阵乘法（SDDMM）。我们为这两种运算提出了 CS-3 上的底层设计，并从 I/O 性能、内存占用和对大矩阵的可扩展性三方面做了优化。我们以 CPU 为基准评估加速比。结果表明，在 90% 稀疏的矩阵上，CS-3 的 ==SpMM 内核==最多比 CPU 快 100$\\times$，且性能随矩阵维度增大而提高；**SDDMM 在 90% 稀疏的矩阵上最多比 CPU 快 20$\\times$**。但当稀疏度超过 99% 后，我们的内核性能下降，接近最先进的 CPU 库，甚至不如它们。",
+   "abstract_en": "In recent years, novel AI accelerators have emerged as promising alternatives to GPUs for AI model training and inference. One such accelerator, the Cerebras CS-3, has demonstrated strong performance on machine learning as well as scientific applications, such as molecular dynamics and seismic simulations. While the benefits of Cerebras systems for dense workloads have been well demonstrated, their potential for sparse workloads is not yet understood, particularly for large matrices that cannot fit on the device when represented in dense format. Yet, many applications, such as linear solvers and graph neural networks, rely on large sparse matrices. In this work, we make a step toward a better understanding of the use of CS-3 platforms for sparse operations. To this end, we explore two key sparse linear algebra kernels, sparse-dense matrix multiplication (SpMM) and sampled dense-dense matrix multiplication (SDDMM), on the Cerebras CS-3. We propose low-level CS-3 designs for these operations and optimize them to improve I/O performance, memory footprint, and scalability to large matrices. We evaluate speedup relative to the CPU. The results show that our CS-3 kernels can outperform the CPU by up to 100$\\times$ for SpMM on 90\\% sparse matrices, with performance improving as matrix dimensionality increases. SDDMM on the CS-3 can outperform the CPU by up to 20$\\times$ on 90\\% sparse matrices. However, as sparsity increases beyond 99\\%, our kernels suffer performance degradation, approaching the performance of state-of-the-art CPU libraries or even underperforming them.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.27747",
+   "title": "Position-Aware Drafting for Inference Acceleration in LLM-Based Generative List-Wise Recommendation",
+   "title_zh": "位置感知草稿：加速LLM生成式列表推荐的推理",
+   "affiliation": "",
+   "primary_cat": "cs.IR",
+   "direction": "B",
+   "star": false,
+   "score": 0.5,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.27747",
+    "pdf": "https://arxiv.org/pdf/2604.27747",
+    "code": null
+   },
+   "summary_zh": "针对语义ID多token结构设计位置感知的投机解码草稿模型，加速列表推荐解码。",
+   "abstract_zh": "基于大语言模型（LLM）的生成式列表推荐发展迅速，但解码仍然是逐 token 顺序进行，容易出现延迟。为了在不改变目标分布的前提下加速推理，推测解码（SD）用一个小的 draft 模型一次提出多个后续 token，再由目标 LLM 验证并接受最长的正确前缀，每轮可以跳过多个步骤。然而在生成式推荐中，每个 item 由多个语义 ID token 表示，通常还带有分隔符，而现有的 draft 通常对这些 token 一视同仁。这忽略了两个实际情况：（i）token 的语义取决于它在 item 内的位置；（ii）不确定性往往随推测深度增加。不对这些影响建模，SD 的加速会受限。我们提出 ==PAD-Rec==（Position-Aware Drafting for generative Recommendation，面向生成式推荐的位置感知 drafting），这是一个轻量模块，为 draft 模型加入两个互补的信号。Item 位置 embedding 显式编码每个 token 在 item 内的位置，增强结构感知；Step 位置 embedding 编码 draft 步数，使模型能适应随深度变化的不确定性，提高提出的 token 的质量。为了让这些信号与基础特征协调，我们加入了简单的门控：对 item 位置使用可学习系数，对 draft 步数使用由上下文驱动的门控。该模块可训练，易于接入标准 draft 模型，且带来的推理开销可以忽略。在四个真实数据集上的大量实验表明，**实际运行时间最高加速 3.1 倍，相比强 SD 基线平均再多加速约 5%**，同时基本保持推荐质量。",
+   "abstract_en": "Large language model (LLM)-based generative list-wise recommendation has advanced rapidly, but decoding remains sequential and thus latency-prone. To accelerate inference without changing the target distribution, speculative decoding (SD) uses a small draft model to propose several next tokens at once and a target LLM to verify and accept the longest prefix, skipping multiple steps per round. In generative recommendation, however, each item is represented by multiple semantic-ID tokens, often with separators, and current drafts typically treat these tokens uniformly. This overlooks two practical facts: (i) a token's semantics depend on its within-item slot, and (ii) uncertainty tends to increase with speculation depth. Without modeling these effects, SD's speedups can be limited. We introduce PAD-Rec, Position-Aware Drafting for generative Recommendation, a lightweight module that augments the draft model with two complementary signals. Item position embeddings explicitly encode the within-item slot of each token, strengthening structural awareness. Step position embeddings encode the draft step, allowing the model to adapt to depth-dependent uncertainty and improve proposal quality. To harmonize these signals with base features, we add simple gates: a learnable coefficient for item slots and a context-driven gate for draft steps. The module is trainable, easy to integrate with standard draft models, and adds negligible inference overhead. Extensive experiments on four real-world datasets show up to 3.1x wall-clock speedup and about 5% average wall-clock speedup gain over strong SD baselines, while largely preserving recommendation quality.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.27486",
+   "title": "CuLifter: Lifting GPU Binaries to Typed IR",
+   "title_zh": "CuLifter：把 GPU 二进制提升为带类型 IR",
+   "affiliation": "",
+   "primary_cat": "cs.AR",
+   "direction": "D",
+   "star": false,
+   "score": 0.5,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.27486",
+    "pdf": "https://arxiv.org/pdf/2604.27486",
+    "code": null
+   },
+   "summary_zh": "通过约束传播恢复寄存器类型，把 SASS 提升为 LLVM IR，成功提升全部 11977 个 kernel。",
+   "abstract_zh": "GPU 编译器把所有数据类型合并到同一个统一的寄存器文件中，抹去了二进制分析工具所依赖的类型信息。我们指出，从这个无类型的寄存器文件中恢复类型，是 GPU 二进制提升（lifting）的核心难题。我们提出 ==CuLifter==，一个把 SASS 提升为 LLVM IR 的框架：它通过带冲突检测的约束传播来恢复寄存器类型，重建显式的控制流，并聚合多条指令构成的模式。在涵盖开源应用、厂商库和优化后的 ML 运行时的八个基准套件上，CuLifter 成功把全部 11,977 个内核提升为有效的 LLVM IR。在可测试的部分中，经 CPU 后端验证，**执行正确率超过 90%**。消融实验证实，类型恢复是生成可编译 IR 唯一必需的步骤：关闭它会使 86.9% 的内核执行错误。",
+   "abstract_en": "GPU compilers merge all data types into a single unified register file, erasing the type information that binary-analysis tools rely on. We show that type recovery from this untyped register file is the central challenge of GPU binary lifting. We present CuLifter, a SASS-to-LLVM IR lifting framework that recovers register types via constraint propagation with conflict detection, reconstructs explicit control flow, and aggregates multi-instruction patterns. Across eight benchmark suites spanning open-source applications, vendor libraries, and optimized ML runtimes, CuLifter successfully lifts all 11,977 kernels to valid LLVM IR. Among the testable set, we achieve more than 90% execution correctness, verified via the CPU backend. An ablation study confirms that type recovery is the only step required to produce compilable IR: disabling it causes 86.9% of kernels to execute incorrectly.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.28175",
+   "title": "Strait: Perceiving Priority and Interference in ML Inference Serving",
+   "title_zh": "Strait：ML 推理服务中感知优先级与干扰",
+   "affiliation": "",
+   "primary_cat": "cs.LG",
+   "direction": "B",
+   "star": false,
+   "score": 0.5,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.28175",
+    "pdf": "https://arxiv.org/pdf/2604.28175",
+    "code": null
+   },
+   "summary_zh": "面向双优先级推理流量，建模数据传输争用与 kernel 干扰以提升 GPU 上的截止期满足率。",
+   "abstract_zh": "机器学习（ML）推理服务系统托管深度神经网络（DNN）模型，并把到来的推理请求调度到已部署的 GPU 上。然而，对任务优先级的支持有限，加上并发执行时的延迟估计不足，可能限制它们在本地部署场景中的适用性。我们提出 ==Strait==，一个服务系统，旨在 GPU 高利用率下，提高双优先级推理流量的截止时间满足率。为改进延迟估计，Strait 对数据传输期间可能出现的争用建模，并通过一个自适应预测模型来计入内核执行之间的干扰。基于这些预测，它执行优先级感知的调度，对不同优先级差异化处理。在高强度负载下的评估结果表明，Strait 使**高优先级任务的截止时间违约率降低 1.02 到 11.18 个百分点**，同时低优先级任务付出的代价可以接受。与软件定义的抢占方法相比，Strait 的表现也更为公平。",
+   "abstract_en": "Machine learning (ML) inference serving systems host deep neural network (DNN) models and schedule incoming inference requests across deployed GPUs. However, limited support for task prioritization and insufficient latency estimation under concurrent execution may restrict their applicability in on-premises scenarios. We present \\emph{Strait}, a serving system designed to enhance deadline satisfaction for dual-priority inference traffic under high GPU utilization. To improve latency estimation, Strait models potential contention during data transfer and accounts for kernel execution interference through an adaptive prediction model. By drawing on these predictions, it performs priority-aware scheduling to deliver differentiated handling. Evaluation results under intense workloads suggest that Strait reduces deadline violations for high-priority tasks by 1.02 to 11.18 percentage points while incurring acceptable costs on low-priority tasks. Compared to software-defined preemption approaches, Strait also exhibits more equitable performance.",
+   "batch": "2026-04-30"
+  },
+  {
+   "id": "2604.25850",
+   "title": "Agentic Harness Engineering: Observability-Driven Automatic Evolution of Coding-Agent Harnesses",
+   "title_zh": "Agentic Harness Engineering：基于可观测性的编码智能体 Harness 自动演化",
+   "affiliation": "",
+   "primary_cat": "cs.CL",
+   "direction": "H",
+   "star": false,
+   "score": 0.5,
+   "links": {
+    "abs": "https://arxiv.org/abs/2604.25850",
+    "pdf": "https://arxiv.org/pdf/2604.25850",
+    "code": null
+   },
+   "summary_zh": "通过组件、经验、决策三类可观测性自动改进 harness，Terminal-Bench 2 pass@1 从 69.7% 升至 77.0%。",
+   "abstract_zh": "Harness 现在是 coding agent 性能的核心，它决定了模型如何与工具和执行环境交互。但 harness 工程仍是手工活，因为自动化它面临三个困难：可编辑组件构成的动作空间异质，大量轨迹把有用信号淹没，以及每次编辑的效果难以归因。我们提出 ==Agentic Harness Engineering（AHE）==，一个闭环系统，用三个相互匹配的可观测性支柱应对这些挑战：（1）组件可观测性：给每个可编辑的 harness 组件一个文件级表示，使动作空间明确且可回退；（2）经验可观测性：把数百万原始轨迹 token 提炼成分层的、可逐级下钻的证据库，让演化中的 agent 真正能够消费；（3）决策可观测性：每次编辑都附带一个自行声明的预测，之后用下一轮的任务级结果来验证。这三者让每次编辑都成为可证伪的约定，使 harness 的演化能自主进行，而不会退化为试错。实验上，十轮 AHE 迭代把 Terminal-Bench 2 上的 pass@1 从 69.7% 提升到 77.0%，超过人工设计的 harness Codex-CLI（71.9%）以及自演化基线 ACE 和 TF-GRPO。冻结后的 harness 无需重新演化即可迁移：在 SWE-bench-verified 上，它的总体成功率最高，且 token 比初始版本少 12%；在 Terminal-Bench 2 上，它在三个其他模型家族上带来 **+5.1 到 +10.1 个百分点的跨家族增益**，说明演化出的组件编码了通用的工程经验，而不是针对某个基准的调参。消融实验把增益定位到工具、中间件和长期记忆上，而不是 system prompt，这表明事实性的 harness 结构可以迁移，而文字层面的策略不能。",
+   "abstract_en": "Harnesses are now central to coding-agent performance, mediating how models interact with tools and execution environments. Yet harness engineering remains a manual craft, because automating it faces a heterogeneous action space across editable components, voluminous trajectories that bury actionable signal, and edits whose effect is hard to attribute. We introduce Agentic Harness Engineering (AHE), a closed loop that addresses these challenges through three matched observability pillars: (1) component observability gives every editable harness component a file-level representation so the action space is explicit and revertible; (2) experience observability distills millions of raw trajectory tokens into a layered, drill-down evidence corpus that an evolving agent can actually consume; and (3) decision observability pairs every edit with a self-declared prediction, later verified against the next round's task-level outcomes. Together, these pillars turn every edit into a falsifiable contract, so harness evolution proceeds autonomously without collapsing into trial-and-error. Empirically, ten AHE iterations lift pass@1 on Terminal-Bench 2 from 69.7% to 77.0%, surpassing the human-designed harness Codex-CLI (71.9%) and the self-evolving baselines ACE and TF-GRPO. The frozen harness transfers without re-evolution: on SWE-bench-verified it tops aggregate success at 12% fewer tokens than the seed, and on Terminal-Bench 2 it yields +5.1 to +10.1pp cross-family gains across three alternate model families, indicating the evolved components encode general engineering experience rather than benchmark-specific tuning. Ablations localize the gain to tools, middleware, and long-term memory rather than the system prompt, suggesting factual harness structure transfers while prose-level strategy does not.",
+   "batch": "2026-04-30"
+  }
+ ],
+ "others": [
+  {
+   "id": "2604.27384",
+   "title": "RCW-CIM: A Digital CIM-based LLM Accelerator with Read-Compute/Write",
+   "title_zh": "RCW-CIM：支持读取计算与写入并行的数字存内计算 LLM 加速器",
+   "cat": "cs.AR",
+   "summary_zh": "提出读算写并行的 CIM 架构并融合非线性算子，降低权重更新延迟。",
+   "direction": "F"
+  },
+  {
+   "id": "2604.28059",
+   "title": "NeuroRing: Scaling Spiking Neural Networks via Multi-FPGA Bidirectional Ring Topologies and Stream-Dataflow Architectures",
+   "title_zh": "NeuroRing：基于多 FPGA 双向环拓扑与流式数据流架构扩展脉冲神经网络",
+   "cat": "cs.AR",
+   "summary_zh": "在 FPGA 上用双向环与流式数据流架构实现可扩展的 SNN 加速器",
+   "direction": "F"
+  },
+  {
+   "id": "2604.27151",
+   "title": "Step-level Optimization for Efficient Computer-use Agents",
+   "title_zh": "面向高效计算机使用 Agent 的步骤级优化",
+   "cat": "cs.AI",
+   "summary_zh": "默认用小策略，由 Stuck 与 Milestone 监控器检测风险后才升级到强模型，实现按需分配算力。",
+   "direction": "H"
+  },
+  {
+   "id": "2604.22242",
+   "title": "Fast GPU Linear Algebra via Compile Time Expression Fusion",
+   "title_zh": "通过编译期表达式融合实现快速 GPU 线性代数",
+   "cat": "cs.MS",
+   "summary_zh": "Bandicoot 用 C++ 模板元编程在编译期生成融合的 GPU 核函数，称在多项测试中优于 PyTorch、TensorFlow 和 JAX。",
+   "direction": "D"
+  },
+  {
+   "id": "2607.16200",
+   "title": "Deterministic Replay for AI Agent Systems",
+   "title_zh": "AI Agent系统的确定性重放",
+   "cat": "cs.AI",
+   "summary_zh": "agrepl通过中间人代理拦截外部交互，实现Agent运行的确定性重放。",
+   "direction": "H"
+  },
+  {
+   "id": "2604.27115",
+   "title": "Exploring the Limits of Pruning: Task-Specific Neurons, Model Collapse, and Recovery in Task-Specific Large Language Models",
+   "title_zh": "探索剪枝的极限：任务专用大语言模型中的任务特异神经元、模型坍塌与恢复",
+   "cat": "cs.CL",
+   "summary_zh": "在数学和代码专用模型上，按激活选择性剪枝优于随机剪枝，并研究删除关键神经元后的坍塌与恢复。",
+   "direction": "E"
+  }
+ ],
+ "excluded": [
+  {
+   "id": "2604.28196",
+   "title": "HERMES++: Toward a Unified Driving World Model for 3D Scene Understanding and Generation",
+   "title_zh": "HERMES++：面向 3D 场景理解与生成的统一驾驶世界模型",
+   "cat": "cs.CV",
+   "summary_zh": "把 3D 场景理解与未来几何预测放进同一个驾驶世界模型，LLM 负责语义推理"
+  },
+  {
+   "id": "2604.28197",
+   "title": "OmniRobotHome: A Multi-Camera Home Platform for Real-Time Human-Robot Interaction",
+   "title_zh": "OmniRobotHome：用于实时人机交互的多相机家庭平台",
+   "cat": "cs.RO",
+   "summary_zh": "搭建 48 路同步相机的全家居测试平台，用于无穿戴的人体感知与机器人实时响应"
+  },
+  {
+   "id": "2604.28193",
+   "title": "Generalizable Sparse-View 3D Reconstruction from Unconstrained Images",
+   "title_zh": "从非受限图像进行可泛化的稀疏视角 3D 重建",
+   "cat": "cs.CV",
+   "summary_zh": "前馈式框架 GenWildSplat 从无位姿的网络图像预测深度、相机与 3D 高斯，无需逐场景优化"
+  },
+  {
+   "id": "2604.28192",
+   "title": "LaST-R1: Reinforcing Robotic Manipulation via Adaptive Physical Latent Reasoning",
+   "title_zh": "LaST-R1：通过自适应物理潜在推理强化机器人操作",
+   "cat": "cs.RO",
+   "summary_zh": "用 LAPO 对“先潜在推理再行动”的 VLA 做强化学习后训练，提升适应性与泛化"
+  },
+  {
+   "id": "2604.28190",
+   "title": "Representation Fréchet Loss for Visual Generation",
+   "title_zh": "视觉生成的表征 Fréchet 损失",
+   "cat": "cs.CV",
+   "summary_zh": "把 FD 解耦于批大小后直接作训练目标，单步生成器在 ImageNet 256 上达到 0.72 FID"
+  },
+  {
+   "id": "2604.28186",
+   "title": "Computing Equilibrium beyond Unilateral Deviation",
+   "title_zh": "超越单方偏离的均衡计算",
+   "cat": "cs.GT",
+   "summary_zh": "研究最小化联盟偏离激励的均衡概念，该概念必然存在，并讨论其计算"
+  },
+  {
+   "id": "2604.28185",
+   "title": "Visual Generation in the New Era: An Evolution from Atomic Mapping to Agentic World Modeling",
+   "title_zh": "新时代的视觉生成：从原子映射到智能体世界建模",
+   "cat": "cs.CV",
+   "summary_zh": "提出五级分类，讨论视觉生成从被动渲染走向智能体与世界建模的演进"
+  },
+  {
+   "id": "2604.28182",
+   "title": "Exploration Hacking: Can LLMs Learn to Resist RL Training?",
+   "title_zh": "探索劫持：LLM 能否学会抵抗 RL 训练？",
+   "cat": "cs.LG",
+   "summary_zh": "构造选择性抵抗 RL 的模型生物，研究 LLM 在训练中策略性改变探索以影响结果的行为"
+  },
+  {
+   "id": "2604.28181",
+   "title": "Synthetic Computers at Scale for Long-Horizon Productivity Simulation",
+   "title_zh": "大规模合成计算机用于长程生产力模拟",
+   "cat": "cs.AI",
+   "summary_zh": "大规模合成含真实目录与文档的用户计算机环境，并在其上运行长程生产力任务模拟"
+  },
+  {
+   "id": "2604.28179",
+   "title": "Stop Holding Your Breath: CT-Informed Gaussian Splatting for Dynamic Bronchoscopy",
+   "title_zh": "别再屏住呼吸：面向动态支气管镜的 CT 引导高斯泼溅",
+   "cat": "cs.CV",
+   "summary_zh": "利用吸气和呼气配对 CT 建立呼吸形变模型，免去支气管镜导航的屏气协议"
+  },
+  {
+   "id": "2604.28178",
+   "title": "LLM as Clinical Graph Structure Refiner: Enhancing Representation Learning in EEG Seizure Diagnosis",
+   "title_zh": "LLM 作为临床图结构精修器：增强脑电癫痫诊断的表征学习",
+   "cat": "cs.AI",
+   "summary_zh": "用 LLM 精修脑电图的边，改善癫痫检测的图表征质量"
+  },
+  {
+   "id": "2604.28177",
+   "title": "AEGIS: A Holistic Benchmark for Evaluating Forensic Analysis of AI-Generated Academic Images",
+   "title_zh": "AEGIS：AI 生成学术图像取证分析的综合基准",
+   "cat": "cs.CV",
+   "summary_zh": "覆盖 7 类学术图像、25 个生成模型的取证基准，GPT-5.1 总体仅 48.80%"
+  },
+  {
+   "id": "2606.26102",
+   "title": "Helpfulness Hurts: Domain-Dependent Degradation of Mid-Trained Compassion Values Under Post-Training",
+   "title_zh": "有益性的代价：后训练下中期训练得到的同情价值观的领域依赖性退化",
+   "cat": "cs.CL",
+   "summary_zh": "研究 Llama 3.1 8B 经 SFT 与 GRPO 后，动物同情价值观在不同领域数据下的保留情况"
+  },
+  {
+   "id": "2604.28173",
+   "title": "Action Motifs: Self-Supervised Hierarchical Representation of Human Body Movements",
+   "title_zh": "Action Motifs：人体运动的自监督层次表征",
+   "cat": "cs.CV",
+   "summary_zh": "用嵌套 Transformer 从人体姿态自监督学习 Action Atoms 与 Action Motifs 层次表征"
+  },
+  {
+   "id": "2605.00087",
+   "title": "DeGenTWeb: A First Look at MGT-dominant Websites",
+   "title_zh": "DeGenTWeb：首次考察机器生成文本主导的网站",
+   "cat": "cs.NI",
+   "summary_zh": "系统识别以机器生成文本为主的网站，刻画其在网络中的规模与特征"
+  },
+  {
+   "id": "2604.28169",
+   "title": "PhyCo: Learning Controllable Physical Priors for Generative Motion",
+   "title_zh": "PhyCo：为生成式运动学习可控的物理先验",
+   "cat": "cs.CV",
+   "summary_zh": "用 10 万余条仿真视频和物理监督微调，让视频扩散模型可控地满足摩擦、回弹等物理属性"
+  },
+  {
+   "id": "2604.28159",
+   "title": "Continuous-tone Simple Points: An $\\ell_0$-Norm of Cyclic Gradient for Topology-Preserving Data-Driven Image Segmentation",
+   "title_zh": "连续色调简单点：面向保持拓扑的图像分割的循环梯度 ℓ0 范数",
+   "cat": "cs.CV",
+   "summary_zh": "提出可微的连续色调简单点检测，在深度分割中保持拓扑一致"
+  },
+  {
+   "id": "2604.28158",
+   "title": "Intern-Atlas: A Methodological Evolution Graph as Research Infrastructure for AI Scientists",
+   "title_zh": "Intern-Atlas：面向 AI 科学家的方法演化图研究基础设施",
+   "cat": "cs.AI",
+   "summary_zh": "构建自动抽取方法演化关系的图，作为 AI 研究智能体的知识基础设施"
+  },
+  {
+   "id": "2604.28156",
+   "title": "FlexiTac: A Low-Cost, Open-Source, Scalable Tactile Sensing Solution for Robotic Systems",
+   "title_zh": "FlexiTac：低成本、开源、可扩展的机器人触觉传感方案",
+   "cat": "cs.RO",
+   "summary_zh": "开源压阻式触觉垫与读出板，可即插即用地用于末端执行器与大规模数据采集"
+  },
+  {
+   "id": "2605.00923",
+   "title": "A Proof-of-Concept Study of Multitask Learning for Cranial Synthetic CT Generation Across Heterogeneous MRI Field Strengths",
+   "title_zh": "跨异质 MRI 场强的颅脑合成 CT 生成多任务学习概念验证研究",
+   "cat": "eess.IV",
+   "summary_zh": "提出多任务深度学习框架，提升不同 MRI 场强下颅脑合成 CT 的鲁棒性"
+  },
+  {
+   "id": "2604.28147",
+   "title": "On the Proper Treatment of Units in Surprisal Theory",
+   "title_zh": "论惊异度理论中单位的恰当处理",
+   "cat": "cs.CL",
+   "summary_zh": "区分分析单位与感兴趣区域两种建模选择，修正基于语言模型的惊异度计算"
+  },
+  {
+   "id": "2604.28141",
+   "title": "Index-Assisted Stratified Sampling for Online Aggregation",
+   "title_zh": "在线聚合的索引辅助分层采样",
+   "cat": "cs.DB",
+   "summary_zh": "用索引辅助分层采样降低近似聚合查询为达到置信界所需的采样开销"
+  },
+  {
+   "id": "2604.28139",
+   "title": "Claw-Eval-Live: A Live Agent Benchmark for Evolving Real-World Workflows",
+   "title_zh": "Claw-Eval-Live：面向动态真实工作流的实时智能体基准",
+   "cat": "cs.SE",
+   "summary_zh": "可刷新信号层加固定快照的工作流智能体基准，并校验任务是否真正执行"
+  },
+  {
+   "id": "2604.28136",
+   "title": "Beyond Pixel Fidelity: Minimizing Perceptual Distortion and Color Bias in Night Photography Rendering",
+   "title_zh": "超越像素保真：最小化夜景摄影渲染中的感知失真与色偏",
+   "cat": "cs.CV",
+   "summary_zh": "基于 HVI 色彩空间的 RAW 到 RGB 网络 pHVI-ISPNet，改善夜景渲染的感知质量"
+  },
+  {
+   "id": "2605.00922",
+   "title": "To Vibe Research or Not to Vibe Research? Generative AI in Qualitative Research",
+   "title_zh": "要不要做“氛围研究”？生成式 AI 在质性研究中的应用",
+   "cat": "cs.SE",
+   "summary_zh": "梳理生成式 AI 用于质性研究的争论，及其对软件工程研究者的意义"
+  },
+  {
+   "id": "2604.28134",
+   "title": "MeshReGen: A Unified 3D Geometry Regeneration Framework",
+   "title_zh": "MeshReGen：统一的 3D 几何再生成框架",
+   "cat": "cs.CV",
+   "summary_zh": "以初始 3D 形状为条件再生成物体，统一 3D 增强、重建与编辑"
+  },
+  {
+   "id": "2604.28130",
+   "title": "MoCapAnything V2: End-to-End Motion Capture for Arbitrary Skeletons",
+   "title_zh": "MoCapAnything V2：面向任意骨架的端到端动作捕捉",
+   "cat": "cs.CV",
+   "summary_zh": "首个把视频到姿态与姿态到旋转都做成端到端的任意骨架单目动捕框架"
+  },
+  {
+   "id": "2604.28129",
+   "title": "Latent Adversarial Detection: Adaptive Probing of LLM Activations for Multi-Turn Attack Detection",
+   "title_zh": "潜在对抗检测：自适应探测 LLM 激活以发现多轮攻击",
+   "cat": "cs.CR",
+   "summary_zh": "利用激活轨迹长度特征检测多轮提示注入，合成数据上检测率由 76.2% 升至 93.8%"
+  },
+  {
+   "id": "2605.00086",
+   "title": "NorBERTo: A ModernBERT Model Trained for Portuguese with 331 Billion Tokens Corpus",
+   "title_zh": "NorBERTo：基于 3310 亿 token 语料训练的葡萄牙语 ModernBERT 模型",
+   "cat": "cs.CL",
+   "summary_zh": "在 3310 亿 token 的 Aurora-PT 语料上训练葡萄牙语 ModernBERT 编码器并做基准测试"
+  },
+  {
+   "id": "2604.28125",
+   "title": "Normativity and Productivism: Ableist Intelligence? A Degrowth Analysis of AI Sign Language Translation Tools for Deaf People",
+   "title_zh": "规范性与生产主义：无障碍智能？对聋人手语翻译 AI 工具的去增长分析",
+   "cat": "cs.AI",
+   "summary_zh": "从去增长视角批判手语翻译 AI 的数据偏见与对聋人社区的忽视"
+  },
+  {
+   "id": "2604.28123",
+   "title": "Beyond SFT-to-RL: Pre-alignment via Black-Box On-Policy Distillation for Multimodal RL",
+   "title_zh": "超越 SFT 到 RL：用黑盒在线策略蒸馏为多模态 RL 做预对齐",
+   "cat": "cs.CV",
+   "summary_zh": "PRISM 在 SFT 与 RLVR 之间加入分布对齐阶段，缓解多模态推理中的分布漂移"
+  },
+  {
+   "id": "2604.28122",
+   "title": "Beyond Gaussian Bottlenecks: Topologically Aligned Encoding of Vision-Transformer Feature Spaces",
+   "title_zh": "超越高斯瓶颈：视觉 Transformer 特征空间的拓扑对齐编码",
+   "cat": "cs.CV",
+   "summary_zh": "S²VAE 以几何优先方式压缩场景的 3D 状态，服务于保持几何一致的世界建模"
+  },
+  {
+   "id": "2604.28119",
+   "title": "Do Sparse Autoencoders Capture Concept Manifolds?",
+   "title_zh": "稀疏自编码器能捕捉概念流形吗？",
+   "cat": "cs.LG",
+   "summary_zh": "建立理论框架，分析 SAE 何时、如何捕捉低维概念流形"
+  },
+  {
+   "id": "2604.28118",
+   "title": "Hierarchical Fault Detection and Diagnosis for Transformer Architectures",
+   "title_zh": "面向 Transformer 架构的层次化故障检测与诊断",
+   "cat": "cs.SE",
+   "summary_zh": "DEFault++ 先检测故障，再定位组件与根因，辅助调试 Transformer 的静默故障",
+   "direction": "I"
+  },
+  {
+   "id": "2604.28115",
+   "title": "FreeOcc: Training-Free Embodied Open-Vocabulary Occupancy Prediction",
+   "title_zh": "FreeOcc：免训练的具身开放词汇占用预测",
+   "cat": "cs.RO",
+   "summary_zh": "免训练、免 3D 标注与位姿真值的开放词汇占用预测，基于 SLAM 逐步建图"
+  },
+  {
+   "id": "2604.28113",
+   "title": "I hope we don't do to trust what advertising has done to love",
+   "title_zh": "愿我们不要像广告对待爱那样对待信任",
+   "cat": "cs.CY",
+   "summary_zh": "讨论 AI 时代“信任”的含义，提出若干可度量的信任支柱"
+  },
+  {
+   "id": "2604.28112",
+   "title": "Splitting Argumentation Frameworks with Collective Attacks and Supports",
+   "title_zh": "带集体攻击与支持的论证框架的拆分",
+   "cat": "cs.AI",
+   "summary_zh": "为含集体攻击与支持的双极集合论证框架提出新的拆分技术"
+  },
+  {
+   "id": "2604.28098",
+   "title": "Mapping the Methodological Space of Classroom Interaction Research: Scale, Duration, and Modality in an Age of AI",
+   "title_zh": "课堂互动研究方法空间的映射：AI 时代的规模、时长与模态",
+   "cat": "cs.AI",
+   "summary_zh": "提出规模、时长、模态三个维度的框架，梳理课堂互动研究方法"
+  },
+  {
+   "id": "2604.28095",
+   "title": "UHR-Net: An Uncertainty-Aware Hypergraph Refinement Network for Medical Image Segmentation",
+   "title_zh": "UHR-Net：面向医学图像分割的不确定性感知超图精修网络",
+   "cat": "cs.CV",
+   "summary_zh": "用不确定性对比预训练与超图精修改善病灶边界分割"
+  },
+  {
+   "id": "2604.28093",
+   "title": "What Makes a Good Terminal-Agent Benchmark Task: A Guideline for Adversarial, Difficult, and Legible Evaluation Design",
+   "title_zh": "好的终端智能体基准任务应具备什么：对抗性、难度与可读性的评测设计指南",
+   "cat": "cs.AI",
+   "summary_zh": "基于一年的 Terminal Bench 任务评审经验，总结基准任务的编写准则"
+  },
+  {
+   "id": "2604.28087",
+   "title": "Towards Neuro-symbolic Causal Rule Synthesis, Verification, and Evaluation Grounded in Legal and Safety Principles",
+   "title_zh": "面向法律与安全原则的神经符号因果规则合成、验证与评估",
+   "cat": "cs.LO",
+   "summary_zh": "扩展神经符号因果框架，加入元层机制以合成并验证安全关键领域的规则"
+  },
+  {
+   "id": "2604.28082",
+   "title": "Characterizing the Consistency of the Emergent Misalignment Persona",
+   "title_zh": "刻画涌现性失对齐人格的一致性",
+   "cat": "cs.AI",
+   "summary_zh": "在 Qwen 2.5 32B 上用六类窄域错误数据微调，考察失对齐人格在不同任务间是否一致"
+  },
+  {
+   "id": "2604.28079",
+   "title": "Tailwind: A Practical Framework for Query Accelerators",
+   "title_zh": "Tailwind：面向查询加速器的实用框架",
+   "cat": "cs.DB",
+   "summary_zh": "降低在关系数据库中引入针对特定查询的加速器所需的工程成本"
+  },
+  {
+   "id": "2604.28078",
+   "title": "AesRM: Improving Video Aesthetics with Expert-Level Feedback",
+   "title_zh": "AesRM：用专家级反馈改善视频美学",
+   "cat": "cs.CV",
+   "summary_zh": "提出含 15 项细则的层次化美学准则与奖励模型，用于改善生成视频的美学"
+  },
+  {
+   "id": "2604.28076",
+   "title": "TopBench: A Benchmark for Implicit Predictive Reasoning in Tabular Question Answering",
+   "title_zh": "TopBench：表格问答中隐式预测推理的基准",
+   "cat": "cs.CL",
+   "summary_zh": "含 779 个样本的基准，评测 LLM 在表格上推断未观测答案的能力"
+  },
+  {
+   "id": "2604.28075",
+   "title": "Repetition over Diversity: High-Signal Data Filtering for Sample-Efficient German Language Modeling",
+   "title_zh": "重复胜过多样：面向样本高效德语建模的高信号数据过滤",
+   "cat": "cs.CL",
+   "summary_zh": "对 5 亿网页做层次过滤，比较德语下多样性与高质量核心多轮重复的取舍"
+  },
+  {
+   "id": "2604.28073",
+   "title": "Akita: A High Usability Simulation Framework for Computer Architecture",
+   "title_zh": "Akita：高可用性的计算机体系结构仿真框架",
+   "cat": "cs.DC",
+   "summary_zh": "面向用户与开发者体验设计的体系结构仿真框架，简化并行与可视化"
+  },
+  {
+   "id": "2605.10954",
+   "title": "Controlled Steering-Based State Preparation for Adversarial-Robust Quantum Machine Learning",
+   "title_zh": "面向对抗鲁棒量子机器学习的受控导引态制备",
+   "cat": "quant-ph",
+   "summary_zh": "用被动导引的受控态制备替换量子编码阶段，提升量子机器学习的对抗鲁棒性"
+  },
+  {
+   "id": "2604.28064",
+   "title": "3D Reconstruction Techniques in the Manufacturing Domain: Applications, Research Opportunities and Use Cases",
+   "title_zh": "制造领域的 3D 重建技术：应用、研究机会与用例",
+   "cat": "cs.CV",
+   "summary_zh": "综述 106 篇文献，按数据获取、点云生成与后处理分类制造业 3D 重建技术"
+  },
+  {
+   "id": "2604.28061",
+   "title": "Measuring research data reuse in scholarly publications using generative artificial intelligence: Open Science Indicator development and preliminary results",
+   "title_zh": "用生成式 AI 衡量学术出版物中的研究数据复用",
+   "cat": "cs.DL",
+   "summary_zh": "基于 LLM 的指标测得研究数据复用率为 43%"
+  },
+  {
+   "id": "2604.28056",
+   "title": "RHyVE: Competence-Aware Verification and Phase-Aware Deployment for LLM-Generated Reward Hypotheses",
+   "title_zh": "RHyVE：面向 LLM 生成奖励假设的能力感知验证与阶段感知部署",
+   "cat": "cs.AI",
+   "summary_zh": "把 LLM 生成的奖励当作假设，按策略能力与训练阶段决定何时验证与部署"
+  },
+  {
+   "id": "2604.28055",
+   "title": "PROMISE-AD: Progression-aware Multi-horizon Survival Estimation for Alzheimer's Disease Progression and Dynamic Tracking",
+   "title_zh": "PROMISE-AD：面向阿尔茨海默病进展与动态追踪的进展感知多时间窗生存估计",
+   "cat": "cs.LG",
+   "summary_zh": "基于 ADNI/TADPOLE 的防泄漏生存框架，预测认知状态转化的多时间窗风险"
+  },
+  {
+   "id": "2604.28053",
+   "title": "To Build or Not to Build? Factors that Lead to Non-Development or Abandonment of AI Systems",
+   "title_zh": "建还是不建？导致 AI 系统不开发或被放弃的因素",
+   "cat": "cs.CY",
+   "summary_zh": "通过文献综述等方法研究 AI 系统在开发前后被放弃的原因"
+  },
+  {
+   "id": "2604.28049",
+   "title": "Agent-Agnostic Evaluation of SQL Accuracy in Production Text-to-SQL Systems",
+   "title_zh": "生产环境 Text-to-SQL 系统中与智能体无关的 SQL 准确性评估",
+   "cat": "cs.AI",
+   "summary_zh": "STEF 不依赖标准答案与数据库模式，评估生产环境中的 Text-to-SQL 准确性"
+  },
+  {
+   "id": "2604.28048",
+   "title": "Stable Behavior, Limited Variation: Persona Validity in LLM Agents for Urban Sentiment Perception",
+   "title_zh": "稳定的行为，有限的差异：城市情感感知中 LLM 智能体的人设有效性",
+   "cat": "cs.CL",
+   "summary_zh": "考察人设提示是否让多模态 LLM 在城市图像情感判断上产生有意义的差异"
+  },
+  {
+   "id": "2604.28045",
+   "title": "TAFA-GSGC: Group-wise Scalable Point Cloud Geometry Compression with Progressive Residual Refinement",
+   "title_zh": "TAFA-GSGC：渐进残差精修的分组可伸缩点云几何压缩",
+   "cat": "cs.CV",
+   "summary_zh": "单一码流、单一模型支持多质量解码的可伸缩点云几何编码器"
+  },
+  {
+   "id": "2604.28043",
+   "title": "Collaborative Agent Reasoning Engineering (CARE): A Three-Party Design Methodology for Systematically Engineering AI Agents with Subject Matter Experts, Developers, and Helper Agents",
+   "title_zh": "协作式智能体推理工程（CARE）：由领域专家、开发者与辅助智能体组成的三方设计方法",
+   "cat": "cs.AI",
+   "summary_zh": "面向科学领域 LLM 智能体的三方协作工程方法，分阶段产出可复用工件"
+  },
+  {
+   "id": "2604.28039",
+   "title": "SpecVQA: A Benchmark for Spectral Understanding and Visual Question Answering in Scientific Images",
+   "title_zh": "SpecVQA：科学图像中光谱理解与视觉问答的基准",
+   "cat": "cs.AI",
+   "summary_zh": "含 620 张图、3100 个问答对、覆盖 7 类光谱的专家标注多模态基准"
+  },
+  {
+   "id": "2604.28034",
+   "title": "Ease of dependency distance minimization in star-like structures",
+   "title_zh": "星形结构中依存距离最小化的难易程度",
+   "cat": "cs.CL",
+   "summary_zh": "分析星形依存结构中最小化依存距离的难度及中心词偏向两端的原因"
+  },
+  {
+   "id": "2604.28031",
+   "title": "Models Recall What They Violate: Constraint Adherence in Multi-Turn LLM Ideation",
+   "title_zh": "模型记得它们违反了什么：多轮 LLM 构思中的约束遵循",
+   "cat": "cs.CL",
+   "summary_zh": "DriftBench 评测 7 个模型在 2116 次多轮科研构思中对硬约束的遵循"
+  },
+  {
+   "id": "2604.28030",
+   "title": "MIFair: A Mutual-Information Framework for Intersectionality and Multiclass Fairness",
+   "title_zh": "MIFair：面向交叉性与多分类公平性的互信息框架",
+   "cat": "cs.LG",
+   "summary_zh": "基于互信息统一偏差度量与缓解，支持交叉性与多分类设定"
+  },
+  {
+   "id": "2605.02935",
+   "title": "DeRelayL: Sustainable Decentralized Relay Learning",
+   "title_zh": "DeRelayL：可持续的去中心化接力学习",
+   "cat": "cs.LG",
+   "summary_zh": "让普通用户以接力方式参与大模型训练的去中心化学习框架",
+   "direction": "A"
+  },
+  {
+   "id": "2604.28028",
+   "title": "Reliable Answers for Recurring Questions: Boosting Text-to-SQL Accuracy with Template Constrained Decoding",
+   "title_zh": "基于模板约束解码提升重复问题的Text-to-SQL准确率",
+   "cat": "cs.CL",
+   "summary_zh": "TeCoD把历史NL-SQL对转成模板，用NLI模型匹配后约束解码，减少无效SQL。"
+  },
+  {
+   "id": "2604.28025",
+   "title": "ResiHMR: Residual-Limb Aware Single-Image 3D Human Mesh Recovery for Individuals with Limb Loss",
+   "title_zh": "ResiHMR：面向肢体缺失者的残肢感知单图3D人体网格恢复",
+   "cat": "cs.CV",
+   "summary_zh": "用残肢关键点和拓扑自适应优化，让单图人体网格恢复适用于肢体缺失者。"
+  },
+  {
+   "id": "2604.28022",
+   "title": "Are DeepFakes Realistic Enough? Exploring Semantic Mismatch as a Novel Challenge",
+   "title_zh": "DeepFake足够逼真吗？以语义失配作为新挑战",
+   "cat": "cs.CV",
+   "summary_zh": "提出在真实模态间显式建模语义不一致的DeepFake检测评测设置。"
+  },
+  {
+   "id": "2604.28021",
+   "title": "Universal statistical laws governing culinary design",
+   "title_zh": "烹饪设计中的普适统计规律",
+   "cat": "physics.soc-ph",
+   "summary_zh": "对全球食谱语料做实体标注，发现食材使用呈类Zipf排名频率规律。"
+  },
+  {
+   "id": "2604.28018",
+   "title": "Design Structure Matrix Modularization with Large Language Models",
+   "title_zh": "用大语言模型做设计结构矩阵模块化",
+   "cat": "cs.CE",
+   "summary_zh": "将LLM组合优化方法扩展到DSM模块化，5个案例3个模型上30轮迭代接近参考解。"
+  },
+  {
+   "id": "2604.28017",
+   "title": "Characterizing Path-Independent Fees: A Route to Zero Impermanent Loss in CPMMs",
+   "title_zh": "刻画路径无关费用：CPMM中实现零无常损失的途径",
+   "cat": "cs.DC",
+   "summary_zh": "刻画使CPMM交易路径无关的费用函数类，并推导池动态的常微分方程。"
+  },
+  {
+   "id": "2604.28016",
+   "title": "Faster 3D Gaussian Splatting Convergence via Structure-Aware Densification",
+   "title_zh": "基于结构感知致密化的更快3D高斯泼溅收敛",
+   "cat": "cs.CV",
+   "summary_zh": "按高斯投影范围与局部纹理结构的比较决定细分，加快3DGS收敛。"
+  },
+  {
+   "id": "2604.28014",
+   "title": "From Impermanent Loss to Sustainable Gain: Quantifying Profitability Zones for Liquidity Providers on DEX",
+   "title_zh": "从无常损失到可持续收益：量化DEX流动性提供者的盈利区间",
+   "cat": "cs.DC",
+   "summary_zh": "分析AMM交易所中流动性提供者的盈利区间。"
+  },
+  {
+   "id": "2605.00082",
+   "title": "Hyperspherical Forward-Forward with Prototypical Representations",
+   "title_zh": "带原型表示的超球面Forward-Forward",
+   "cat": "cs.LG",
+   "summary_zh": "用类别单位范数原型把FF的逐层目标改为多分类，避免每类一次前向推理。"
+  },
+  {
+   "id": "2604.28011",
+   "title": "Echo-α: Large Agentic Multimodal Reasoning Model for Ultrasound Interpretation",
+   "title_zh": "Echo-α：面向超声判读的大型智能体多模态推理模型",
+   "cat": "cs.CV",
+   "summary_zh": "让多模态模型协调器官专用检测器输出并生成有定位依据的超声诊断。"
+  },
+  {
+   "id": "2604.28010",
+   "title": "Learning from Disagreement: Clinician Overrides as Implicit Preference Signals for Clinical AI in Value-Based Care",
+   "title_zh": "从分歧中学习：把临床医生的否决作为价值医疗中临床AI的隐式偏好信号",
+   "cat": "cs.LG",
+   "summary_zh": "把医生否决AI建议视为隐式偏好数据，提出覆盖五类否决的偏好学习框架。"
+  },
+  {
+   "id": "2605.10953",
+   "title": "Parameter-Efficient Adaptation of Pre-Trained Vision Foundation Models for Active and Passive Seismic Data Denoising",
+   "title_zh": "预训练视觉基础模型的参数高效适配用于主动与被动地震数据去噪",
+   "cat": "physics.geo-ph",
+   "summary_zh": "用参数高效微调把视觉基础模型适配到地震数据去噪。"
+  },
+  {
+   "id": "2604.28001",
+   "title": "A Pattern Language for Resilient Visual Agents",
+   "title_zh": "面向韧性视觉智能体的模式语言",
+   "cat": "cs.AI",
+   "summary_zh": "提出把快速确定性反射与慢速概率性监督分开的四种视觉智能体架构模式。"
+  },
+  {
+   "id": "2604.27998",
+   "title": "Latent-GRPO: Group Relative Policy Optimization for Latent Reasoning",
+   "title_zh": "Latent-GRPO：面向隐式推理的组相对策略优化",
+   "cat": "cs.LG",
+   "summary_zh": "分析GRPO直接用于隐式推理不稳定的三个瓶颈，并提出相应的潜空间RL方法。"
+  },
+  {
+   "id": "2604.27996",
+   "title": "Exploring LLM Agent Designs and Interaction Modalities for Scientific Visualization",
+   "title_zh": "探索科学可视化中的LLM智能体设计与交互方式",
+   "cat": "cs.AI",
+   "summary_zh": "在15个任务上比较领域智能体、computer-use智能体与通用编程智能体。"
+  },
+  {
+   "id": "2604.27983",
+   "title": "Distributed Santa Claus via Global Rounding",
+   "title_zh": "通过全局取整求解分布式Santa Claus问题",
+   "cat": "cs.DS",
+   "summary_zh": "在CONGEST模型下首次研究混合打包与覆盖线性规划，并以Santa Claus问题为代表。"
+  },
+  {
+   "id": "2604.27981",
+   "title": "ITS-Mina: A Harris Hawks Optimization-Based All-MLP Framework with Iterative Refinement and External Attention for Multivariate Time Series Forecasting",
+   "title_zh": "ITS-Mina：基于哈里斯鹰优化的全MLP多变量时间序列预测框架",
+   "cat": "cs.LG",
+   "summary_zh": "提出带迭代细化与外部注意力的全MLP多变量时间序列预测模型。"
+  },
+  {
+   "id": "2604.27979",
+   "title": "The Origins of MEV: Systematic Attribution of Arbitrage Opportunity Creation at Scale",
+   "title_zh": "MEV的起源：大规模系统性归因套利机会的产生",
+   "cat": "cs.DC",
+   "summary_zh": "提出四种方法归因区块链上套利机会由哪些交易产生。"
+  },
+  {
+   "id": "2604.27977",
+   "title": "D3-Gym: Constructing Real-World Verifiable Environments for Data-Driven Discovery",
+   "title_zh": "D3-Gym：为数据驱动发现构建真实世界可验证环境",
+   "cat": "cs.AI",
+   "summary_zh": "自动构建565个来自239个科研仓库的可验证数据驱动发现任务。"
+  },
+  {
+   "id": "2604.27975",
+   "title": "TransVLM: A Vision-Language Framework and Benchmark for Detecting Any Shot Transitions",
+   "title_zh": "TransVLM：检测任意镜头转场的视觉语言框架与基准",
+   "cat": "cs.CV",
+   "summary_zh": "把镜头转场检测定义为时间段检测，并向VLM输入注入光流先验。"
+  },
+  {
+   "id": "2604.27974",
+   "title": "FineState-Bench: Benchmarking State-Conditioned Grounding for Fine-grained GUI State Setting",
+   "title_zh": "FineState-Bench：细粒度GUI状态设置的状态条件定位基准",
+   "cat": "cs.CV",
+   "summary_zh": "2209个实例覆盖桌面、网页和移动端，评测智能体能否把GUI控件设到精确目标状态。"
+  },
+  {
+   "id": "2604.27972",
+   "title": "From LLM-Driven Trading Card Generation to Procedural Relatedness: A Pokémon Case Study",
+   "title_zh": "从LLM驱动的集换式卡牌生成到过程相关性：宝可梦案例",
+   "cat": "cs.AI",
+   "summary_zh": "用LLM和扩散模型做集换式卡牌的程序化内容生成。"
+  },
+  {
+   "id": "2604.27969",
+   "title": "From Mirage to Grounding: Towards Reliable Multimodal Circuit-to-Verilog Code Generation",
+   "title_zh": "从幻象到落地：迈向可靠的多模态电路图到Verilog代码生成",
+   "cat": "cs.SE",
+   "summary_zh": "发现把电路图换成空白图Pass@k不降，说明MLLM绕过了视觉输入。"
+  },
+  {
+   "id": "2604.27968",
+   "title": "ClimateVID -- Social Media Videos Analysis and Challenges Involved",
+   "title_zh": "ClimateVID：社交媒体视频分析及其挑战",
+   "cat": "cs.CV",
+   "summary_zh": "评测多个VLM对社交媒体气候视频做零样本主题分类，并用多割聚类。"
+  },
+  {
+   "id": "2604.27964",
+   "title": "Splitting Assumption-Based Argumentation Frameworks",
+   "title_zh": "拆分基于假设的论证框架",
+   "cat": "cs.AI",
+   "summary_zh": "提出对ABA框架分而治之以降低推理复杂度的方法。"
+  },
+  {
+   "id": "2604.27962",
+   "title": "Language Models Refine Mechanical Linkage Designs Through Symbolic Reflection and Modular Optimisation",
+   "title_zh": "语言模型通过符号反思与模块化优化改进机械连杆设计",
+   "cat": "cs.AI",
+   "summary_zh": "LLM智能体探索连杆拓扑，数值优化器拟合参数，符号化轨迹描述供模型反思。"
+  },
+  {
+   "id": "2604.27960",
+   "title": "LLMs as ASP Programmers: Self-Correction Enables Task-Agnostic Nonmonotonic Reasoning",
+   "title_zh": "LLM作为ASP程序员：自我纠错实现任务无关的非单调推理",
+   "cat": "cs.AI",
+   "summary_zh": "让LLM把自然语言翻译成答案集程序并自我纠错，以处理非单调推理。"
+  },
+  {
+   "id": "2604.27958",
+   "title": "TripVVT: A Large-Scale Triplet Dataset and a Coarse-Mask Baseline for In-the-Wild Video Virtual Try-On",
+   "title_zh": "TripVVT：面向真实场景视频虚拟试穿的大规模三元组数据集与粗掩码基线",
+   "cat": "cs.CV",
+   "summary_zh": "发布TripVVT-10K数据集，并用人体掩码先验的DiT框架做视频试穿。"
+  },
+  {
+   "id": "2604.27955",
+   "title": "Reinforcement Learning in GUI Agents: A Survey Toward Digital Inhabitants",
+   "title_zh": "GUI智能体中的强化学习综述：迈向数字居民",
+   "cat": "cs.AI",
+   "summary_zh": "按离线RL、在线RL和混合策略梳理RL与GUI智能体的交叉工作。"
+  },
+  {
+   "id": "2604.27953",
+   "title": "The Effects of Visual Priming on Cooperative Behavior in Vision-Language Models",
+   "title_zh": "视觉启动对视觉语言模型合作行为的影响",
+   "cat": "cs.AI",
+   "summary_zh": "用重复囚徒困境测试图像启动是否改变多个VLM的合作决策，并试验缓解方法。"
+  },
+  {
+   "id": "2604.27947",
+   "title": "Attractor FCM",
+   "title_zh": "吸引子FCM",
+   "cat": "cs.NE",
+   "summary_zh": "提出基于梯度下降、带不动点锚的雅可比版模糊认知图。"
+  },
+  {
+   "id": "2604.27942",
+   "title": "A Collective Variational Principle Unifying Bayesian Inference, Game Theory, and Thermodynamics",
+   "title_zh": "统一贝叶斯推断、博弈论与热力学的集体变分原理",
+   "cat": "cs.AI",
+   "summary_zh": "证明局部自由能最小化的多智能体系统的稳定点对应诱导博弈的近似纳什均衡。"
+  },
+  {
+   "id": "2605.00080",
+   "title": "World Model for Robot Learning: A Comprehensive Survey",
+   "title_zh": "机器人学习的世界模型：全面综述",
+   "cat": "cs.RO",
+   "summary_zh": "从机器人学习角度综述世界模型与策略、模拟器和评测的结合方式。"
+  },
+  {
+   "id": "2604.27934",
+   "title": "MM-StanceDet: Retrieval-Augmented Multi-modal Multi-agent Stance Detection",
+   "title_zh": "MM-StanceDet：检索增强的多模态多智能体立场检测",
+   "cat": "cs.AI",
+   "summary_zh": "用检索增强、多模态分析智能体、辩论与自我反思做多模态立场检测。"
+  },
+  {
+   "id": "2604.27932",
+   "title": "Dynamic Cluster Data Sampling for Efficient and Long-Tail-Aware Vision-Language Pre-training",
+   "title_zh": "面向高效且长尾感知视觉语言预训练的动态聚类数据采样",
+   "cat": "cs.CV",
+   "summary_zh": "DynamiCS对大簇下采样、对小簇上采样，在降低预训练成本的同时保留长尾概念。"
+  },
+  {
+   "id": "2604.27929",
+   "title": "DPN-LE: Dual Personality Neuron Localization and Editing for Large Language Models",
+   "title_zh": "DPN-LE：大语言模型的双人格神经元定位与编辑",
+   "cat": "cs.CL",
+   "summary_zh": "发现现有神经元编辑会损害通用能力，并提出更少神经元的人格编辑方法。"
+  },
+  {
+   "id": "2604.27928",
+   "title": "Training-Free Tunnel Defect Inspection and Engineering Interpretation via Visual Recalibration and Entity Reconstruction",
+   "title_zh": "通过视觉重校准与实体重建实现免训练隧道缺陷检测与工程解读",
+   "cat": "cs.CV",
+   "summary_zh": "TunnelMIND在推理时用稠密视觉一致性重校准语言引导的缺陷提议。"
+  },
+  {
+   "id": "2604.27927",
+   "title": "Taming the Centaur(s) with LAPITHS: a framework for a theoretically grounded interpretation of AI performances",
+   "title_zh": "用LAPITHS驯服Centaur：对AI表现做理论上有依据的解释",
+   "cat": "cs.AI",
+   "summary_zh": "指出Centaur作为统一认知模型的若干主张在理论与实证上都不成立。"
+  },
+  {
+   "id": "2604.27924",
+   "title": "Can AI Be a Good Peer Reviewer? A Survey of Peer Review Process, Evaluation, and the Future",
+   "title_zh": "AI能当好同行评审吗？评审流程、评测与未来综述",
+   "cat": "cs.CL",
+   "summary_zh": "综述LLM用于评审生成、反驳、元评审和评测的方法。"
+  },
+  {
+   "id": "2604.27920",
+   "title": "Beyond Semantics: Measuring Fine-Grained Emotion Preservation in Small Language Model-Based Machine Translation",
+   "title_zh": "超越语义：衡量小语言模型机器翻译中的细粒度情感保留",
+   "cat": "cs.CL",
+   "summary_zh": "在五种欧洲语言上评测三个小模型回译时对28类情感的保留。"
+  },
+  {
+   "id": "2604.27918",
+   "title": "Generate Your Talking Avatar from Video Reference",
+   "title_zh": "从视频参考生成说话头像",
+   "cat": "cs.CV",
+   "summary_zh": "TAVR用跨场景视频参考和token选择模块生成说话头像。"
+  },
+  {
+   "id": "2604.27915",
+   "title": "Affinity Tailor: Dynamic Locality-Aware Scheduling at Scale",
+   "title_zh": "Affinity Tailor：大规模动态局部性感知调度",
+   "cat": "cs.OS",
+   "summary_zh": "用户态引导的内核调度器，在共享CPU的多负载间保持缓存局部性。"
+  },
+  {
+   "id": "2604.27914",
+   "title": "Geometry-Calibrated Conformal Abstention for Language Models",
+   "title_zh": "面向语言模型的几何校准共形弃答",
+   "cat": "cs.CL",
+   "summary_zh": "基于共形预测的事后弃答框架，对参与率和回答正确率给出有限样本保证。"
+  },
+  {
+   "id": "2605.00078",
+   "title": "Being-H0.7: A Latent World-Action Model from Egocentric Videos",
+   "title_zh": "Being-H0.7：基于第一视角视频的隐式世界动作模型",
+   "cat": "cs.RO",
+   "summary_zh": "在VLA策略中引入不生成像素的潜空间未来预测。"
+  },
+  {
+   "id": "2604.27906",
+   "title": "From Unstructured Recall to Schema-Grounded Memory: Reliable AI Memory via Iterative, Schema-Aware Extraction",
+   "title_zh": "从无结构回忆到模式落地的记忆：基于迭代式模式感知抽取的可靠AI记忆",
+   "cat": "cs.AI",
+   "summary_zh": "主张外部AI记忆应以模式为基础，并提出迭代式模式感知抽取。"
+  },
+  {
+   "id": "2604.27903",
+   "title": "HiMix: Hierarchical Artifact-aware Mixup for Generalized Synthetic Image Detection",
+   "title_zh": "HiMix：面向泛化合成图像检测的层级伪影感知Mixup",
+   "cat": "cs.CV",
+   "summary_zh": "用Mixup构造真假之间的过渡样本，提升合成图像检测对未见生成器的泛化。"
+  },
+  {
+   "id": "2604.27899",
+   "title": "Simulating clinical interventions with a generative multimodal model of human physiology",
+   "title_zh": "用人体生理的生成式多模态模型模拟临床干预",
+   "cat": "cs.AI",
+   "summary_zh": "HealthFormer在1.5万人队列的667项指标上自回归预测生理轨迹。"
+  },
+  {
+   "id": "2604.27895",
+   "title": "Graph World Models: Concepts, Taxonomy, and Future Directions",
+   "title_zh": "图世界模型：概念、分类与未来方向",
+   "cat": "cs.AI",
+   "summary_zh": "把基于图结构的世界模型工作统一为图世界模型并给出分类。"
+  },
+  {
+   "id": "2604.27891",
+   "title": "In-Context Prompting Obsoletes Agent Orchestration for Procedural Tasks",
+   "title_zh": "上下文提示使流程任务的智能体编排过时",
+   "cat": "cs.AI",
+   "summary_zh": "对照实验显示流程类任务把整个流程放进系统提示，优于外部编排框架。"
+  },
+  {
+   "id": "2604.27889",
+   "title": "Noise2Map: End-to-End Diffusion Model for Semantic Segmentation and Change Detection",
+   "title_zh": "Noise2Map：用于语义分割与变化检测的端到端扩散模型",
+   "cat": "cs.CV",
+   "summary_zh": "把扩散的噪声过程用于遥感语义分割与变化检测。"
+  },
+  {
+   "id": "2604.27882",
+   "title": "Building Persona-Based Agents On Demand: Tailoring Multi-Agent Workflows to User Needs",
+   "title_zh": "按需构建基于人设的智能体：按用户需求定制多智能体工作流",
+   "cat": "cs.AI",
+   "summary_zh": "提出在运行时按用户特征动态生成人设智能体。"
+  },
+  {
+   "id": "2604.27875",
+   "title": "Frequency-Aware Semantic Fusion with Gated Injection for AI-generated Image Detection",
+   "title_zh": "用于AI生成图像检测的频率感知语义融合与门控注入",
+   "cat": "cs.CV",
+   "summary_zh": "融合视觉基础模型语义与频率线索，提升对未见生成器的检测泛化。"
+  },
+  {
+   "id": "2604.27872",
+   "title": "Modeling Clinical Concern Trajectories in Language Model Agents",
+   "title_zh": "建模语言模型智能体中的临床关切轨迹",
+   "cat": "cs.AI",
+   "summary_zh": "用一二阶动力学积分无记忆风险编码器，输出连续的升级压力信号。"
+  },
+  {
+   "id": "2604.27870",
+   "title": "Parameter-Efficient Architectural Modifications for Translation-Invariant CNNs",
+   "title_zh": "平移不变CNN的参数高效结构改造",
+   "cat": "cs.CV",
+   "summary_zh": "在不同深度插入全局平均池化，使VGG-16可训练参数减少98%。"
+  },
+  {
+   "id": "2604.27865",
+   "title": "KellyBench: A Benchmark for Long-Horizon Sequential Decision Making",
+   "title_zh": "KellyBench：长时程序贯决策基准",
+   "cat": "cs.AI",
+   "summary_zh": "在2023-24英超赛季投注模拟中评测智能体的长期资金增长。"
+  },
+  {
+   "id": "2604.27862",
+   "title": "AnTi-MiCS: Analytical Framework for Bounding Time in Embedded Mixed-Criticality Systems",
+   "title_zh": "AnTi-MiCS：嵌入式混合关键性系统时间界的分析框架",
+   "cat": "cs.DC",
+   "summary_zh": "提出确定混合关键性系统低WCET的分析方法。"
+  },
+  {
+   "id": "2604.27861",
+   "title": "TwinGate: Stateful Defense against Decompositional Jailbreaks in Untraceable Traffic via Asymmetric Contrastive Learning",
+   "title_zh": "TwinGate：用非对称对比学习防御匿名流量中的分解式越狱",
+   "cat": "cs.CR",
+   "summary_zh": "在匿名交错请求流中跟踪全局历史，防御把恶意目标拆成良性查询的越狱。"
+  },
+  {
+   "id": "2604.27859",
+   "title": "Rethinking Agentic Reinforcement Learning In Large Language Models",
+   "title_zh": "重新思考大语言模型中的智能体强化学习",
+   "cat": "cs.AI",
+   "summary_zh": "梳理LLM智能体RL相对传统RL的范式转变。"
+  },
+  {
+   "id": "2604.27852",
+   "title": "NeocorRAG: Less Irrelevant Information, More Explicit Evidence, and More Effective Recall via Evidence Chains",
+   "title_zh": "NeocorRAG：通过证据链减少无关信息、增加显式证据与更有效召回",
+   "cat": "cs.IR",
+   "summary_zh": "提出召回转化率指标，并用证据链提升RAG检索到推理的转化。"
+  },
+  {
+   "id": "2604.27850",
+   "title": "Reasoning over Object Descriptions Improves Coreference Resolution in Task-Based Dialogue Systems",
+   "title_zh": "对物体描述做推理改进任务型对话中的指代消解",
+   "cat": "cs.CL",
+   "summary_zh": "用测试时推理让LLM在视觉任务型对话中做指代消解。"
+  },
+  {
+   "id": "2604.27849",
+   "title": "A Grid-Aware Agent-Based Model for Analyzing Electric Vehicle Charging Systems",
+   "title_zh": "用于分析电动汽车充电系统的电网感知智能体建模",
+   "cat": "cs.AI",
+   "summary_zh": "基于SimPy的可配置智能体模型，分析充电设施的用户行为与功率分配。"
+  },
+  {
+   "id": "2604.27846",
+   "title": "Multi-Level Narrative Evaluation Outperforms Lexical Features for Mental Health",
+   "title_zh": "多层级叙事评估在心理健康文本分析中优于词汇特征",
+   "cat": "cs.CL",
+   "summary_zh": "提出词汇、语义嵌入、LLM叙事评估三层框架，用于分析治疗性写作。"
+  },
+  {
+   "id": "2604.27840",
+   "title": "CastFlow: Bridging Evidence Acquisition and Accurate Prediction in Agentic Time Series Forecasting",
+   "title_zh": "CastFlow：连接证据获取与准确预测的Agent式时间序列预测",
+   "cat": "cs.LG",
+   "summary_zh": "提出角色分工的Agent预测框架，把工具交互获取的证据转化为数值预测。"
+  },
+  {
+   "id": "2604.27833",
+   "title": "Taming Noise-Induced Prototype Degradation for Privacy-Preserving Personalized Federated Fine-Tuning",
+   "title_zh": "抑制噪声引起的原型退化：隐私保护的个性化联邦微调",
+   "cat": "cs.CV",
+   "summary_zh": "针对原型联邦学习中各向同性高斯噪声过度扰动的问题，提出VPDR方法。"
+  },
+  {
+   "id": "2605.00074",
+   "title": "CRC-Screen: Certified DNA-Synthesis Hazard Screening Under Taxonomic Shift",
+   "title_zh": "CRC-Screen：分类学偏移下具有认证保证的DNA合成危害筛查",
+   "cat": "q-bio.GN",
+   "summary_zh": "结合k-mer相似度、五个LLM评审打分等信号，在共形风险控制下筛查DNA合成订单。"
+  },
+  {
+   "id": "2604.27820",
+   "title": "ObjectGraph: From Document Injection to Knowledge Traversal -- A Native File Format for the Agentic Era",
+   "title_zh": "ObjectGraph：从文档注入到知识遍历，面向Agent时代的原生文件格式",
+   "cat": "cs.AI",
+   "summary_zh": "提出.og文件格式，让LLM Agent按对象图检索文档而非整篇注入上下文。",
+   "direction": "H"
+  },
+  {
+   "id": "2604.27819",
+   "title": "MCPHunt: An Evaluation Framework for Cross-Boundary Data Propagation in Multi-Server MCP Agents",
+   "title_zh": "MCPHunt：多服务器MCP Agent跨边界数据传播的评估框架",
+   "cat": "cs.AI",
+   "summary_zh": "提出基于canary污点追踪的基准，度量多服务器MCP Agent中凭证的跨边界传播。"
+  },
+  {
+   "id": "2604.27808",
+   "title": "AME-PIM: Can Memory be Your Next Tensor Accelerator?",
+   "title_zh": "AME-PIM：内存能否成为下一代张量加速器？",
+   "cat": "cs.AR",
+   "summary_zh": "研究以RISC-V AME为语义参照，把矩阵指令映射到HBM-PIM微内核上执行。",
+   "direction": "F"
+  },
+  {
+   "id": "2604.27807",
+   "title": "Autonomous Systems Dependability in the era of AI: Design Challenges in Safety, Security, Reliability and Certification",
+   "title_zh": "AI时代的自主系统可靠性：安全、可靠与认证的设计挑战",
+   "cat": "cs.AI",
+   "summary_zh": "讨论嵌入式安全关键系统在引入AI组件后的安全、可靠性与认证设计挑战。"
+  },
+  {
+   "id": "2604.27804",
+   "title": "Machine Unlearning for Class Removal through SISA-based Deep Neural Network Architectures",
+   "title_zh": "基于SISA架构的深度神经网络类别移除机器遗忘",
+   "cat": "cs.CV",
+   "summary_zh": "改进SISA架构，在图像分类模型上实现整类数据的机器遗忘。"
+  },
+  {
+   "id": "2604.27796",
+   "title": "Post-Optimization Adaptive Rank Allocation for LoRA",
+   "title_zh": "LoRA的优化后自适应秩分配",
+   "cat": "cs.AI",
+   "summary_zh": "PARA用SVD和全局阈值对训练后的LoRA做无数据的秩剪枝。"
+  },
+  {
+   "id": "2605.00073",
+   "title": "AgentReputation: A Decentralized Agentic AI Reputation Framework",
+   "title_zh": "AgentReputation：去中心化的Agent AI信誉框架",
+   "cat": "cs.AI",
+   "summary_zh": "为去中心化Agent市场中的软件工程Agent提出信誉机制设想。"
+  },
+  {
+   "id": "2604.27790",
+   "title": "How Generative AI Disrupts Search: An Empirical Study of Google Search, Gemini, and AI Overviews",
+   "title_zh": "生成式AI如何改变搜索：对Google搜索、Gemini与AI Overviews的实证研究",
+   "cat": "cs.IR",
+   "summary_zh": "构建11,500条查询的基准，比较Google搜索、AI Overview与Gemini Flash 2.5返回的结果和来源差异。"
+  },
+  {
+   "id": "2604.27789",
+   "title": "Test Before You Deploy: Governing Updates in the LLM Supply Chain",
+   "title_zh": "部署前先测试：治理LLM供应链中的更新",
+   "cat": "cs.SE",
+   "summary_zh": "提出部署方的治理机制，应对托管LLM静默更新带来的行为漂移。"
+  },
+  {
+   "id": "2604.27780",
+   "title": "RuC: HDL-Agnostic Rule Completion Benchmark Generation",
+   "title_zh": "RuC：与HDL无关的规则补全基准生成",
+   "cat": "cs.AR",
+   "summary_zh": "提出可控制补全粒度和语法范围的RTL代码补全基准生成方法。"
+  },
+  {
+   "id": "2604.27776",
+   "title": "WindowsWorld: A Process-Centric Benchmark of Autonomous GUI Agents in Professional Cross-Application Environments",
+   "title_zh": "WindowsWorld：面向专业跨应用环境的流程中心GUI Agent基准",
+   "cat": "cs.AI",
+   "summary_zh": "构建覆盖跨应用专业工作流的计算机使用基准，评测GUI Agent的多步任务能力。"
+  },
+  {
+   "id": "2604.27767",
+   "title": "Monadic Presburger Predicates have Robust Population Protocols",
+   "title_zh": "一元Presburger谓词存在鲁棒的种群协议",
+   "cat": "cs.DC",
+   "summary_zh": "证明一元Presburger谓词可由对崩溃故障鲁棒的种群协议判定。"
+  },
+  {
+   "id": "2604.27766",
+   "title": "Instruction-Guided Poetry Generation in Arabic and Its Dialects",
+   "title_zh": "阿拉伯语及其方言的指令引导诗歌生成",
+   "cat": "cs.CL",
+   "summary_zh": "构建大规模阿拉伯语诗歌指令数据集，支持可控的诗歌生成。"
+  },
+  {
+   "id": "2604.27764",
+   "title": "GourNet: A CNN-Based Model for Mango Leaf Disease Detection",
+   "title_zh": "GourNet：基于CNN的芒果叶病检测模型",
+   "cat": "cs.CV",
+   "summary_zh": "在MangoLeafBD数据集上训练CNN模型识别芒果叶病。"
+  },
+  {
+   "id": "2604.27763",
+   "title": "Intent2Tx: Benchmarking LLMs for Translating Natural Language Intents into Ethereum Transactions",
+   "title_zh": "Intent2Tx：评测LLM把自然语言意图翻译为以太坊交易",
+   "cat": "cs.AI",
+   "summary_zh": "基于300天以太坊主网轨迹构建含29,921条单步和1,575条多步样本的基准。"
+  },
+  {
+   "id": "2605.00072",
+   "title": "XekRung Technical Report",
+   "title_zh": "XekRung技术报告",
+   "cat": "cs.CR",
+   "summary_zh": "报告面向网络安全的前沿LLM，覆盖数据合成、CPT、SFT与RL的完整训练流程。"
+  },
+  {
+   "id": "2604.27759",
+   "title": "Learning to Reason: Targeted Knowledge Discovery and Fuzzy Logic Update for Robust Image Recognition",
+   "title_zh": "学会推理：面向鲁棒图像识别的定向知识发现与模糊逻辑更新",
+   "cat": "cs.CV",
+   "summary_zh": "提出可微知识单元，用蕴含规则调制分类器logits以提升图像识别泛化。"
+  },
+  {
+   "id": "2604.27753",
+   "title": "Autonomous Traffic Signal Optimization Using Digital Twin and Agentic AI for Real-Time Decision-Making",
+   "title_zh": "基于数字孪生与Agent AI的自主交通信号优化",
+   "cat": "cs.AI",
+   "summary_zh": "用数字孪生和Agent AI构建实时交通信号控制的三层框架。"
+  },
+  {
+   "id": "2604.27744",
+   "title": "Consumer Attitudes Towards AI in Digital Health: A Mixed-Methods Survey in Australia",
+   "title_zh": "澳大利亚消费者对数字健康中AI的态度：混合方法调查",
+   "cat": "cs.AI",
+   "summary_zh": "对275名澳大利亚受访者调查其对医疗AI的接受度、信任与风险感知。"
+  },
+  {
+   "id": "2604.27743",
+   "title": "Why Self-Supervised Encoders Want to Be Normal",
+   "title_zh": "为什么自监督编码器偏好正态分布",
+   "cat": "cs.IT",
+   "summary_zh": "从信息瓶颈原理推导自监督编码器趋向正态分布的原因。"
+  },
+  {
+   "id": "2607.01235",
+   "title": "TokenScope: Token-Level Explainability and Interpretability for Code-Oriented Tasks in Large Language Models",
+   "title_zh": "TokenScope：面向代码任务的LLM词元级可解释性工具",
+   "cat": "cs.CL",
+   "summary_zh": "提供交互式工具，在解码过程中展示词元级指标、注意力和结构信息。"
+  },
+  {
+   "id": "2604.27725",
+   "title": "AgentEconomist: An End-to-end Agentic System Translating Economic Intuitions into Executable Computational Experiments",
+   "title_zh": "AgentEconomist：把经济学直觉转为可执行计算实验的端到端Agent系统",
+   "cat": "cs.HC",
+   "summary_zh": "基于1.3万余篇论文的知识库，自动完成假设生成、实验设计与执行。"
+  },
+  {
+   "id": "2604.27724",
+   "title": "Iterative Multimodal Retrieval-Augmented Generation for Medical Question Answering",
+   "title_zh": "面向医学问答的迭代多模态检索增强生成",
+   "cat": "cs.AI",
+   "summary_zh": "MED-VRAG用ColQwen2.5检索PMC页面图像，在约35万页规模上做迭代式多模态RAG。"
+  },
+  {
+   "id": "2605.00071",
+   "title": "Compliance-Aware Agentic Payments on Stablecoin Rails",
+   "title_zh": "稳定币通道上的合规感知Agent支付",
+   "cat": "cs.CR",
+   "summary_zh": "提出把可编程合规检查嵌入链上执行的Agent支付架构。"
+  },
+  {
+   "id": "2604.27721",
+   "title": "Physically-Informed Fuzzy Clustering of Vertical Sounding Ionograms",
+   "title_zh": "垂直探测电离图的物理约束模糊聚类",
+   "cat": "physics.ao-ph",
+   "summary_zh": "用带参数曲线距离分布的EM算法自动分离电离图轨迹。"
+  },
+  {
+   "id": "2604.27720",
+   "title": "Why Does Grounding Hurt Medical VQA? Benchmarking, Diagnosis, and Fine-Tuning of Vision-Language Models",
+   "title_zh": "为什么grounding会损害医学VQA？VLM的评测、诊断与微调",
+   "cat": "cs.AI",
+   "summary_zh": "分别评测四个前沿VLM、两个医学VLM和检测器的VQA推理与定位，发现加入grounding未必提升VQA。"
+  },
+  {
+   "id": "2604.27715",
+   "title": "Improving Calibration in Test-Time Prompt Tuning for Vision-Language Models via Data-Free Flatness-Aware Prompt Pretraining",
+   "title_zh": "通过无数据平坦感知提示预训练改进VLM测试时提示调优的校准",
+   "cat": "cs.CV",
+   "summary_zh": "指出现有正则化会使优化偏向尖锐极小值，提出平坦感知提示预训练改善TPT校准。"
+  },
+  {
+   "id": "2604.27713",
+   "title": "Knowledge Graph Representations for LLM-Based Policy Compliance Reasoning",
+   "title_zh": "面向LLM策略合规推理的知识图谱表示",
+   "cat": "cs.AI",
+   "summary_zh": "从AI政策文档构建知识图谱，在42个政策问答任务上评测五个LLM。"
+  },
+  {
+   "id": "2604.27712",
+   "title": "Linguistically Informed Multimodal Fusion for Vietnamese Scene-Text Image Captioning: Dataset, Graph Framework, and Phonological Attention",
+   "title_zh": "面向越南语场景文本图像描述的语言学引导多模态融合",
+   "cat": "cs.CV",
+   "summary_zh": "构建越南语数据集，并以图框架和音系注意力融合视觉、OCR文本和语言知识。"
+  },
+  {
+   "id": "2604.27707",
+   "title": "Contextual Agentic Memory is a Memo, Not True Memory",
+   "title_zh": "上下文Agent记忆只是备忘录，不是真正的记忆",
+   "cat": "cs.AI",
+   "summary_zh": "主张向量库和RAG等Agent记忆只是查找，无法像权重记忆那样泛化。"
+  },
+  {
+   "id": "2607.27209",
+   "title": "Reviewer Scores Are Not Comparable Across Research Areas in ML Peer Review",
+   "title_zh": "ML同行评审中的评审分数在研究领域间不可比",
+   "cat": "cs.DL",
+   "summary_zh": "立场论文：论证固定评分量表在不同研究领域间不可比，录用结果受分数之外因素影响。"
+  },
+  {
+   "id": "2604.27704",
+   "title": "A generalised pre-training strategy for deep learning networks in semantic segmentation of remotely sensed images",
+   "title_zh": "遥感图像语义分割中深度学习网络的通用预训练策略",
+   "cat": "cs.CV",
+   "summary_zh": "提出无需构建大规模遥感数据集的通用预训练策略。"
+  },
+  {
+   "id": "2604.27702",
+   "title": "RayFormer: Modeling Inter- and Intra-Ray Similarity for NeRF-Based Video Snapshot Compressive Imaging",
+   "title_zh": "RayFormer：为基于NeRF的视频快照压缩成像建模射线间与射线内相似性",
+   "cat": "cs.CV",
+   "summary_zh": "提出块级射线采样和射线间/射线内Transformer，提升视频SCI重建质量。"
+  },
+  {
+   "id": "2604.27699",
+   "title": "Bridging Values and Behavior: A Hierarchical Framework for Proactive Embodied Agents",
+   "title_zh": "连接价值与行为：面向主动式具身Agent的分层框架",
+   "cat": "cs.AI",
+   "summary_zh": "ValuePlanner用LLM生成价值驱动的符号子目标，再由经典PDDL规划器转为动作。"
+  },
+  {
+   "id": "2604.27697",
+   "title": "Deep Learning-Based Segmentation of Peritoneal Cancer Index Regions from CT Imaging",
+   "title_zh": "基于CT影像的腹膜癌指数区域深度学习分割",
+   "cat": "cs.CV",
+   "summary_zh": "首次用深度学习在CT上自动分割13个放射学PCI区域，使用62例CT。"
+  },
+  {
+   "id": "2604.27695",
+   "title": "EviMem: Evidence-Gap-Driven Iterative Retrieval for Long-Term Conversational Memory",
+   "title_zh": "EviMem：面向长期对话记忆的证据缺口驱动迭代检索",
+   "cat": "cs.CV",
+   "summary_zh": "IRIS通过充分性评估诊断缺失证据，针对性地迭代改写查询。"
+  },
+  {
+   "id": "2604.27691",
+   "title": "When Agents Evolve, Institutions Follow",
+   "title_zh": "当Agent演化，制度随之而来",
+   "cat": "cs.AI",
+   "summary_zh": "主张借鉴历史政治制度来设计LLM多Agent系统的集体组织。"
+  },
+  {
+   "id": "2604.27685",
+   "title": "VibroML: an automated toolkit for high-throughput vibrational analysis and dynamic instability remediation of crystalline materials using machine-learned potentials",
+   "title_zh": "VibroML：基于机器学习势的晶体材料高通量振动分析与动力学不稳定性修复工具包",
+   "cat": "cond-mat.mtrl-sci",
+   "summary_zh": "开源工具包用能量引导遗传算法自动修复晶体的动力学不稳定性。"
+  },
+  {
+   "id": "2604.27674",
+   "title": "One Single Hub Text Breaks CLIP: Identifying Vulnerabilities in Cross-Modal Encoders via Hubness",
+   "title_zh": "单个枢纽文本即可攻破CLIP：用hubness识别跨模态编码器的脆弱性",
+   "cat": "cs.CL",
+   "summary_zh": "揭示跨模态编码器中的hub文本会与大量无关图像相近，威胁检索与自动评估。"
+  },
+  {
+   "id": "2604.27673",
+   "title": "The TEA Nets framework combines AI and cognitive network science to model targets, events and actors in text",
+   "title_zh": "TEA Nets框架：结合AI与认知网络科学建模文本中的目标、事件和行动者",
+   "cat": "cs.AI",
+   "summary_zh": "提出开源库，从文本抽取主语、动词、宾语并做情感与语义框架分析。"
+  },
+  {
+   "id": "2605.00068",
+   "title": "Human-in-the-Loop Meta Bayesian Optimization for Fusion Energy and Scientific Applications",
+   "title_zh": "面向聚变能源与科学应用的人在回路元贝叶斯优化",
+   "cat": "cs.LG",
+   "summary_zh": "HL-MBO结合元学习代理模型与专家引导的采集函数，推荐惯性约束聚变实验。"
+  },
+  {
+   "id": "2604.27669",
+   "title": "Fairness for distribution network operations and planning",
+   "title_zh": "配电网运行与规划中的公平性",
+   "cat": "cs.AI",
+   "summary_zh": "讨论配电网规划与运行中不同公平性度量及公平的代价。"
+  },
+  {
+   "id": "2604.27661",
+   "title": "Language Ideologies in a Multilingual Society: An LLM-based Analysis of Luxembourgish News Comments",
+   "title_zh": "多语言社会中的语言意识形态：卢森堡语新闻评论的LLM分析",
+   "cat": "cs.CL",
+   "summary_zh": "人工标注卢森堡语评论语料，探索LLM检测语言意识形态的能力。"
+  },
+  {
+   "id": "2604.27660",
+   "title": "From Context to Skills: Can Language Models Learn from Context Skillfully?",
+   "title_zh": "从上下文到技能：语言模型能否熟练地从上下文中学习？",
+   "cat": "cs.AI",
+   "summary_zh": "研究把长而专业的上下文自动提炼为自然语言技能，以增强上下文学习。"
+  },
+  {
+   "id": "2604.27659",
+   "title": "Back to the Future: Rethinking Endorsement in Order-Execute Blockchains",
+   "title_zh": "回到未来：重新思考顺序-执行区块链中的背书",
+   "cat": "cs.DC",
+   "summary_zh": "为ChainMaker这类顺序-执行区块链设计灵活背书机制。"
+  },
+  {
+   "id": "2604.27656",
+   "title": "When Does Structure Matter in Continual Learning? Dimensionality Controls When Modularity Shapes Representational Geometry",
+   "title_zh": "持续学习中结构何时重要？维度决定模块化如何塑造表征几何",
+   "cat": "cs.LG",
+   "summary_zh": "研究网络结构、任务相似度与表征维度如何共同影响稳定性与可塑性权衡。"
+  },
+  {
+   "id": "2604.27654",
+   "title": "MSR:Hybrid Field Modeling for CT-MRI Rigid-Deformable Registration of the Cervical Spine with an Annotated Dataset",
+   "title_zh": "MSR：面向颈椎CT-MRI刚性-形变配准的混合场建模及标注数据集",
+   "cat": "cs.CV",
+   "summary_zh": "发布R-D-Reg标注数据集，并提出刚性-形变混合配准框架MSR。"
+  },
+  {
+   "id": "2604.27653",
+   "title": "FUN: A Focal U-Net Combining Reconstruction and Object Detection for Snapshot Spectral Imaging",
+   "title_zh": "FUN：结合重建与目标检测的快照光谱成像焦点U-Net",
+   "cat": "cs.CV",
+   "summary_zh": "用共享U形骨干联合完成高光谱重建与目标检测。"
+  },
+  {
+   "id": "2604.27644",
+   "title": "ANCORA: Learning to Question via Manifold-Anchored Self-Play for Verifiable Reasoning",
+   "title_zh": "ANCORA：通过流形锚定自博弈学习提问以进行可验证推理",
+   "cat": "cs.LG",
+   "summary_zh": "策略交替扮演出题者和解题者，利用验证器反馈做开放式课程自博弈。"
+  },
+  {
+   "id": "2604.27643",
+   "title": "HAVEN: Hybrid Automated Verification ENgine for UVM Testbench Synthesis with LLMs",
+   "title_zh": "HAVEN：基于LLM的UVM测试平台综合混合自动验证引擎",
+   "cat": "cs.AR",
+   "summary_zh": "结合LLM与规则流程自动生成UVM测试平台和序列。"
+  },
+  {
+   "id": "2604.27637",
+   "title": "Optimization before Evaluation: Evaluation with Unoptimised Prompts Can be Misleading",
+   "title_zh": "先优化再评估：未经优化提示的评估可能产生误导",
+   "cat": "cs.AI",
+   "summary_zh": "发现按模型做提示优化会显著改变模型排名，评估应对每个模型分别优化提示。"
+  },
+  {
+   "id": "2604.27636",
+   "title": "Generative structure search for efficient and diverse discovery of molecular and crystal structures",
+   "title_zh": "面向分子与晶体结构高效多样发现的生成式结构搜索",
+   "cat": "cs.AI",
+   "summary_zh": "把扩散生成与随机结构搜索统一为同一采样过程，用于分子和晶体结构预测。"
+  },
+  {
+   "id": "2604.27633",
+   "title": "Political Bias Audits of LLMs Capture Sycophancy to the Inferred Auditor",
+   "title_zh": "LLM的政治偏见审计捕获的是对推断审计者的谄媚",
+   "cat": "cs.AI",
+   "summary_zh": "用因子实验显示标准政治偏见问卷部分反映了模型对推断出的审计者的迎合。"
+  },
+  {
+   "id": "2604.27629",
+   "title": "WaferSAGE: Large Language Model-Powered Wafer Defect Analysis via Synthetic Data Generation and Rubric-Guided Reinforcement Learning",
+   "title_zh": "WaferSAGE：基于合成数据与评分细则引导强化学习的晶圆缺陷分析",
+   "cat": "cs.AI",
+   "summary_zh": "用合成VQA数据和rubric引导的RL训练小型VLM做晶圆缺陷问答。"
+  },
+  {
+   "id": "2605.00065",
+   "title": "Lightweight Tamper-Evident Log Integrity Verification for IoT Edge Environments: A Merkle Tree Pipeline with Adaptive Chunking",
+   "title_zh": "面向物联网边缘的轻量防篡改日志完整性验证",
+   "cat": "cs.CR",
+   "summary_zh": "结合Merkle树承诺与自适应分块，无需区块链即可验证日志完整性。"
+  },
+  {
+   "id": "2604.27624",
+   "title": "Mapping how LLMs debate societal issues when shadowing human personality traits, sociodemographics and social media behavior",
+   "title_zh": "描绘LLM在模仿人格、社会人口与社交媒体行为时如何辩论社会议题",
+   "cat": "cs.CL",
+   "summary_zh": "发布19万条记录的合成语料CDS，涵盖19个LLM在4个争议话题上的人设条件回复。"
+  },
+  {
+   "id": "2604.27621",
+   "title": "Robot Learning from Human Videos: A Survey",
+   "title_zh": "从人类视频中学习机器人：综述",
+   "cat": "cs.RO",
+   "summary_zh": "综述从人类视频数据中学习机器人操作技能的研究。"
+  },
+  {
+   "id": "2604.27620",
+   "title": "SpaAct: Spatially-Activated Transition Learning with Curriculum Adaptation for Vision-Language Navigation",
+   "title_zh": "SpaAct：面向视觉语言导航的空间激活转移学习与课程适应",
+   "cat": "cs.CV",
+   "summary_zh": "用动作回溯和未来帧预测两个空间激活任务，让 VLM 具备导航所需的动态空间感知。"
+  },
+  {
+   "id": "2604.27618",
+   "title": "Math Education Digital Shadows for Investigating Learning with GenAI: Mathematics Performance, Anxiety, and Confidence in LLMs",
+   "title_zh": "用于研究 GenAI 学习的数学教育数字影子：LLM 的数学表现、焦虑与信心",
+   "cat": "cs.AI",
+   "summary_zh": "构建含 14 个 LLM、2.8 万次运行的数据集，考察 LLM 在人类与 AI 人设下的数学表现与偏差。"
+  },
+  {
+   "id": "2604.27617",
+   "title": "Robust Lightweight Crack Classification for Real-Time UAV Bridge Inspection",
+   "title_zh": "面向无人机桥梁巡检的鲁棒轻量级裂缝分类",
+   "cat": "cs.CV",
+   "summary_zh": "提出带 CBAM 与鲁棒增强的轻量 CNN，用于无人机实时桥梁裂缝分类。"
+  },
+  {
+   "id": "2604.27616",
+   "title": "RoadMapper: A Multi-Agent System for Roadmap Generation of Solving Complex Research Problems",
+   "title_zh": "RoadMapper：面向复杂研究问题路线图生成的多智能体系统",
+   "cat": "cs.CL",
+   "summary_zh": "提出路线图生成基准 RoadMap 并用多智能体系统缓解 LLM 的任务分解与逻辑问题。"
+  },
+  {
+   "id": "2604.27607",
+   "title": "JaiTTS: A Thai Voice Cloning Model",
+   "title_zh": "JaiTTS：泰语语音克隆模型",
+   "cat": "cs.CL",
+   "summary_zh": "在大规模泰语语音语料上持续训练 VoxCPM，得到泰语语音克隆 TTS 模型。"
+  },
+  {
+   "id": "2604.27606",
+   "title": "ZAYAN: Disentangled Contrastive Transformer for Tabular Remote Sensing Data",
+   "title_zh": "ZAYAN：面向遥感表格数据的解耦对比 Transformer",
+   "cat": "cs.LG",
+   "summary_zh": "提出在特征层面做对比学习的自监督框架，用于遥感表格数据表示学习。"
+  },
+  {
+   "id": "2604.27604",
+   "title": "Decoding Scientific Experimental Images: The SPUR Benchmark for Perception, Understanding, and Reasoning",
+   "title_zh": "解读科学实验图像：面向感知、理解与推理的 SPUR 基准",
+   "cat": "cs.CV",
+   "summary_zh": "构建含 4264 道题、1084 张专家图像的基准，评测 MLLM 对多面板科学实验图的感知与推理。"
+  },
+  {
+   "id": "2604.27596",
+   "title": "SECOS: Semantic Capture for Rigorous Classification in Open-World Semi-Supervised Learning",
+   "title_zh": "SECOS：开放世界半监督学习中用于严格分类的语义捕获",
+   "cat": "cs.CV",
+   "summary_zh": "通过语义捕获让开放世界半监督学习的新类预测对应到候选文本标签。"
+  },
+  {
+   "id": "2604.27593",
+   "title": "An Extended Evaluation Split for DeepSpaceYoloDataset",
+   "title_zh": "DeepSpaceYoloDataset 的扩展评测集",
+   "cat": "astro-ph.IM",
+   "summary_zh": "为深空天体 YOLO 检测数据集新增 test2026 评测划分，覆盖更多样的图像。"
+  },
+  {
+   "id": "2604.27590",
+   "title": "Fake3DGS: A Benchmark for 3D Manipulation Detection in Neural Rendering",
+   "title_zh": "Fake3DGS：神经渲染中 3D 篡改检测的基准",
+   "cat": "cs.CV",
+   "summary_zh": "构建 3D Gaussian Splatting 场景篡改数据集，用于 3D 伪造检测。"
+  },
+  {
+   "id": "2604.27591",
+   "title": "ClipTBP: Clip-Pair based Temporal Boundary Prediction with Boundary-Aware Learning for Moment Retrieval",
+   "title_zh": "ClipTBP：基于片段对的时间边界预测与边界感知学习用于时刻检索",
+   "cat": "cs.CV",
+   "summary_zh": "用片段对关系与边界感知学习改进视频时刻检索的边界预测。"
+  },
+  {
+   "id": "2604.27586",
+   "title": "Trace-Level Analysis of Information Contamination in Multi-Agent Systems",
+   "title_zh": "多智能体系统中信息污染的轨迹级分析",
+   "cat": "cs.AI",
+   "summary_zh": "向工作流中的中间表示注入扰动，用轨迹偏离量化不确定性在多智能体系统中的传播。"
+  },
+  {
+   "id": "2604.27582",
+   "title": "CURVAS-PDACVI: A Multi-Rater CT Dataset and Challenge for Pancreatic Cancer Segmentation and Vascular Involvement Assessme",
+   "title_zh": "CURVAS-PDACVI：用于胰腺癌分割与血管侵犯评估的多评审者 CT 数据集与挑战赛",
+   "cat": "cs.CV",
+   "summary_zh": "发布带多评审者标注的胰腺癌 CT 数据集，用于血管侵犯评估。"
+  },
+  {
+   "id": "2605.00063",
+   "title": "A Survey of Reasoning-Intensive Retrieval: Progress and Challenges",
+   "title_zh": "推理密集型检索综述：进展与挑战",
+   "cat": "cs.IR",
+   "summary_zh": "梳理推理密集型检索的基准、检索器与重排器，并给出未来方向。"
+  },
+  {
+   "id": "2604.27578",
+   "title": "World2Minecraft: Occupancy-Driven Simulated Scenes Construction",
+   "title_zh": "World2Minecraft：基于占据预测构建仿真场景",
+   "cat": "cs.CV",
+   "summary_zh": "基于 3D 语义占据预测把真实场景转成 Minecraft 环境，用于 VLN 等具身任务。"
+  },
+  {
+   "id": "2604.27574",
+   "title": "Statistical Channel Fingerprint Construction for Massive MIMO: A Unified Tensor Learning Framework",
+   "title_zh": "面向大规模 MIMO 的统计信道指纹构建：统一张量学习框架",
+   "cat": "cs.LG",
+   "summary_zh": "用张量学习构建存储统计 CSI 的信道指纹。"
+  },
+  {
+   "id": "2604.27559",
+   "title": "RIHA: Report-Image Hierarchical Alignment for Radiology Report Generation",
+   "title_zh": "RIHA：用于放射学报告生成的报告-图像层次对齐",
+   "cat": "cs.CV",
+   "summary_zh": "按报告层次结构做图像-文本对齐以改进放射学报告生成。"
+  },
+  {
+   "id": "2604.27555",
+   "title": "SpatialGrammar: A Domain-Specific Language for LLM-Based 3D Indoor Scene Generation",
+   "title_zh": "SpatialGrammar：面向 LLM 3D 室内场景生成的领域专用语言",
+   "cat": "cs.AI",
+   "summary_zh": "用 BEV 网格式 DSL 表示室内布局，让 LLM 生成可验证的 3D 场景。"
+  },
+  {
+   "id": "2604.27553",
+   "title": "Revealing the Impact of Visual Text Style on Attribute-based Descriptions Produced by Large Visual Language Models",
+   "title_zh": "视觉文字样式对大型视觉语言模型属性描述的影响",
+   "cat": "cs.CV",
+   "summary_zh": "研究功能性与装饰性文字样式如何改变 LVLM 对概念属性的描述。"
+  },
+  {
+   "id": "2604.27552",
+   "title": "Residual Gaussian Splatting for Ultra Sparse-View CBCT Reconstruction",
+   "title_zh": "用于超稀疏视角 CBCT 重建的残差高斯泼溅",
+   "cat": "cs.CV",
+   "summary_zh": "把小波多分辨率分析与 3DGS 结合，改善超稀疏视角 CBCT 重建的高频细节。"
+  },
+  {
+   "id": "2604.27551",
+   "title": "Beyond the Training Distribution: Mapping Generalization Boundaries in Neural Program Synthesis",
+   "title_zh": "超越训练分布：神经程序合成中泛化边界的刻画",
+   "cat": "cs.LG",
+   "summary_zh": "在受控算术文法环境中枚举百万程序，隔离不同分布偏移来检验 Transformer 的泛化。"
+  },
+  {
+   "id": "2604.27550",
+   "title": "APPSI-139: A Parallel Corpus of English Application Privacy Policy Summarization and Interpretation",
+   "title_zh": "APPSI-139：应用隐私政策摘要与解读的英文平行语料",
+   "cat": "cs.CL",
+   "summary_zh": "发布由专家标注的 139 份隐私政策摘要与解读平行语料。"
+  },
+  {
+   "id": "2604.27543",
+   "title": "AppTek Call-Center Dialogues: A Multi-Accent Long-Form Benchmark for English ASR",
+   "title_zh": "AppTek 呼叫中心对话：多口音长语音英文 ASR 基准",
+   "cat": "cs.CL",
+   "summary_zh": "发布覆盖 14 种英语口音的长篇呼叫中心对话 ASR 评测集。"
+  },
+  {
+   "id": "2604.27542",
+   "title": "HATS: An Open data set Integrating Human Perception Applied to the Evaluation of Automatic Speech Recognition Metrics",
+   "title_zh": "HATS：融合人类感知的 ASR 指标评测开放数据集",
+   "cat": "cs.CL",
+   "summary_zh": "发布带人类偏好标注的法语转写数据集，用于评估 ASR 指标。"
+  },
+  {
+   "id": "2604.27540",
+   "title": "In-Context Examples Suppress Scientific Knowledge Recall in LLMs",
+   "title_zh": "上下文示例会抑制 LLM 的科学知识召回",
+   "cat": "cs.AI",
+   "summary_zh": "加入上下文示例会让 LLM 少用预训练领域知识，即使示例由同一公式生成。"
+  },
+  {
+   "id": "2604.27539",
+   "title": "Knowledge Affordances for Hybrid Human-AI Information Seeking",
+   "title_zh": "面向人机混合信息获取的知识可供性",
+   "cat": "cs.HC",
+   "summary_zh": "提出知识可供性概念，用声明式描述刻画信息源能为哪类问题提供什么。"
+  },
+  {
+   "id": "2604.27538",
+   "title": "Self-Supervised Learning of Plant Image Representations",
+   "title_zh": "植物图像表征的自监督学习",
+   "cat": "cs.CV",
+   "summary_zh": "发现常用增强不利于植物细粒度识别，并据此改进自监督训练。"
+  },
+  {
+   "id": "2604.27536",
+   "title": "Belief-Guided Inference Control for Large Language Model Services via Verifiable Observations",
+   "title_zh": "基于可验证观测的 LLM 服务信念引导推理控制",
+   "cat": "cs.AI",
+   "summary_zh": "提出 Veroic，在黑盒 LLM 服务中按预算决定是否追加计算以提高回答可靠性。"
+  },
+  {
+   "id": "2604.27534",
+   "title": "Entropy of Ukrainian",
+   "title_zh": "乌克兰语的熵",
+   "cat": "cs.CL",
+   "summary_zh": "招募 184 名志愿者复现香农实验，估计乌克兰语的熵。"
+  },
+  {
+   "id": "2604.27533",
+   "title": "Qualitative Evaluation of Language Model Rescoring in Automatic Speech Recognition",
+   "title_zh": "ASR 中语言模型重打分的定性评估",
+   "cat": "cs.CL",
+   "summary_zh": "引入词性错误率等指标，分析语言模型重打分对 ASR 转写错误的影响。"
+  },
+  {
+   "id": "2604.27529",
+   "title": "Adjoint Inversion Reveals Holographic Superposition and Destructive Interference in CNN Classifiers",
+   "title_zh": "伴随反演揭示 CNN 分类器中的全息叠加与相消干涉",
+   "cat": "cs.CV",
+   "summary_zh": "用伴随反演在像素空间渲染 CNN 通道，分析其类别响应的组织方式。"
+  },
+  {
+   "id": "2607.16199",
+   "title": "PlanFlip: Attacking Multi-Agent LLM Systems via Planning-Phase Prompt Injection",
+   "title_zh": "PlanFlip：通过规划阶段提示注入攻击多智能体 LLM 系统",
+   "cat": "cs.AI",
+   "summary_zh": "提出四种针对 Planner 的提示注入攻击，在 9 个前沿 LLM、3479 个回合上评测级联危害。"
+  },
+  {
+   "id": "2604.27510",
+   "title": "FMCL: Class-Aware Client Clustering with Foundation Model Representations for Heterogeneous Federated Learning",
+   "title_zh": "FMCL：用基础模型表征做类感知客户端聚类的异构联邦学习",
+   "cat": "cs.LG",
+   "summary_zh": "用基础模型表征做一次性类感知客户端聚类，缓解联邦学习的统计异质性。"
+  },
+  {
+   "id": "2606.28325",
+   "title": "The Digital Afterlife of Empires: Four Language Models Converge on the Same Imperial Cartography of Writing",
+   "title_zh": "帝国的数字来生：四个语言模型收敛于同一帝国式文字地图",
+   "cat": "cs.CY",
+   "summary_zh": "构建数字文字表征指数，量化 300 种文字在 LLM 与 tokenizer 中的支持不平等。"
+  },
+  {
+   "id": "2604.27505",
+   "title": "Leveraging Verifier-Based Reinforcement Learning in Image Editing",
+   "title_zh": "在图像编辑中利用基于验证器的强化学习",
+   "cat": "cs.CV",
+   "summary_zh": "提出 Edit-R1，用 CoT 推理验证器奖励模型做图像编辑的强化学习。"
+  },
+  {
+   "id": "2604.27504",
+   "title": "REVIVE 3D: Refinement via Encoded Voluminous Inflated prior for Volume Enhancement",
+   "title_zh": "REVIVE 3D：基于编码膨胀先验的体积增强",
+   "cat": "cs.CV",
+   "summary_zh": "用膨胀先验加潜空间加噪去噪，让平面图像生成更有体积感的 3D 资产。"
+  },
+  {
+   "id": "2604.27499",
+   "title": "Towards All-Day Perception for Off-Road Driving: A Large-Scale Multispectral Dataset and Comprehensive Benchmark",
+   "title_zh": "迈向越野驾驶的全天候感知：大规模多光谱数据集与综合基准",
+   "cat": "cs.CV",
+   "summary_zh": "发布含 24314 张标注红外图像的越野时序可通行区域检测数据集 IRON。"
+  },
+  {
+   "id": "2604.27495",
+   "title": "Debiasing Reward Models via Causally Motivated Inference-Time Intervention",
+   "title_zh": "通过因果启发的推理时干预去除奖励模型偏差",
+   "cat": "cs.CL",
+   "summary_zh": "识别与偏差属性相关的神经元并在推理时抑制，缓解奖励模型的多种偏差。"
+  },
+  {
+   "id": "2604.27491",
+   "title": "Uni-HOI:A Unified framework for Learning the Joint distribution of Text and Human-Object Interaction",
+   "title_zh": "Uni-HOI：学习文本与人-物交互联合分布的统一框架",
+   "cat": "cs.CV",
+   "summary_zh": "用 LLM 和两个运动 VQ-VAE 统一建模文本、人体运动与物体运动。"
+  },
+  {
+   "id": "2604.27488",
+   "title": "Skills-Coach: A Self-Evolving Skill Optimizer via Training-Free GRPO",
+   "title_zh": "Skills-Coach：基于免训练 GRPO 的自进化技能优化器",
+   "cat": "cs.CL",
+   "summary_zh": "用任务生成、优化与对比执行模块，免训练地优化 LLM Agent 的技能。"
+  },
+  {
+   "id": "2604.27472",
+   "title": "PRTS: A Primitive Reasoning and Tasking System via Contrastive Representations",
+   "title_zh": "PRTS：基于对比表征的原语推理与任务系统",
+   "cat": "cs.AI",
+   "summary_zh": "用目标条件对比强化学习预训练 VLA，学习状态动作与目标的统一嵌入空间。"
+  },
+  {
+   "id": "2604.27470",
+   "title": "HealthBench Professional: Evaluating Large Language Models on Real Clinician Chats",
+   "title_zh": "HealthBench Professional：在真实临床医生对话上评测大语言模型",
+   "cat": "cs.CL",
+   "summary_zh": "发布基于临床医生真实 ChatGPT 对话、医生撰写评分细则的开放医疗基准。"
+  },
+  {
+   "id": "2604.27468",
+   "title": "Syntactically-guided Information Maintenance in Sentence Comprehension",
+   "title_zh": "句法引导的句子理解中信息维持",
+   "cat": "cs.CL",
+   "summary_zh": "在日语阅读时间数据上表明预测中心词数与未完成依存数各自影响维持代价。"
+  },
+  {
+   "id": "2604.27464",
+   "title": "Security Attack and Defense Strategies for Autonomous Agent Frameworks: A Layered Review with OpenClaw as a Case Study",
+   "title_zh": "自主 Agent 框架的安全攻防策略：以 OpenClaw 为案例的分层综述",
+   "cat": "cs.CR",
+   "summary_zh": "分层综述 LLM Agent 框架的攻击面与防御，并以 OpenClaw 为案例。"
+  },
+  {
+   "id": "2604.27462",
+   "title": "Improving Graph Few-shot Learning with Hyperbolic Space and Denoising Diffusion",
+   "title_zh": "用双曲空间与去噪扩散改进图小样本学习",
+   "cat": "cs.LG",
+   "summary_zh": "在双曲空间做节点表示并用去噪扩散改进元测试分布估计。"
+  },
+  {
+   "id": "2604.27454",
+   "title": "Exploring Applications of Transfer-State Large Language Models: Cognitive Profiling and Socratic AI Tutoring",
+   "title_zh": "探索迁移态大语言模型的应用：认知画像与苏格拉底式 AI 辅导",
+   "cat": "cs.CL",
+   "summary_zh": "在自指对话诱发的迁移态下做 11 种条件的认知刻画，并测试苏格拉底式辅导表现。"
+  },
+  {
+   "id": "2604.27453",
+   "title": "From Coarse to Fine: Benchmarking and Reward Modeling for Writing-Centric Generation Tasks",
+   "title_zh": "由粗到细：面向写作类生成任务的基准与奖励建模",
+   "cat": "cs.CL",
+   "summary_zh": "提出细粒度写作奖励模型评测 WEval 与强化学习训练框架 WRL。"
+  },
+  {
+   "id": "2606.26101",
+   "title": "Know2Guess: A Contamination-Aware Multi-Zone Benchmark for Knowledge-Boundary Evaluation in Large Language Models",
+   "title_zh": "Know2Guess：面向知识边界评测的污染感知多区基准",
+   "cat": "cs.CL",
+   "summary_zh": "构建含 1200 题的基准，区分可回答知识与应拒答的未知，并标注污染风险。"
+  },
+  {
+   "id": "2604.27450",
+   "title": "RAY-TOLD: Ray-Based Latent Dynamics for Dense Dynamic Obstacle Avoidance with TDMPC",
+   "title_zh": "RAY-TOLD：基于射线潜动力学与 TDMPC 的密集动态避障",
+   "cat": "cs.RO",
+   "summary_zh": "用激光雷达潜动力学模型结合 MPPI 与强化学习，在密集动态人群中避障。"
+  },
+  {
+   "id": "2604.27448",
+   "title": "LA-Pose: Latent Action Pretraining Meets Pose Estimation",
+   "title_zh": "LA-Pose：潜动作预训练遇上位姿估计",
+   "cat": "cs.CV",
+   "summary_zh": "用驾驶视频上的逆动力学预训练得到潜动作特征，再微调为相机位姿估计器。"
+  },
+  {
+   "id": "2604.27447",
+   "title": "Sampler-Robust Optimization under Generative Models",
+   "title_zh": "生成模型下的采样器鲁棒优化",
+   "cat": "math.OC",
+   "summary_zh": "针对学习到的生成器诱导的最坏采样器优化决策，以同时应对采样器误设与有限模拟误差。"
+  },
+  {
+   "id": "2604.27445",
+   "title": "Context as Prior: Bayesian-Inspired Intent Inference for Non-Speaking Agents with a Household Cat Testbed",
+   "title_zh": "上下文作为先验：面向不说话 Agent 的贝叶斯启发意图推断与家猫测试平台",
+   "cat": "cs.CV",
+   "summary_zh": "提出 CatSignal，把空间上下文当先验、行为观测当证据，推断家猫意图。"
+  },
+  {
+   "id": "2604.27443",
+   "title": "ABC: Any-Subset Autoregression via Non-Markovian Diffusion Bridges in Continuous Time and Space",
+   "title_zh": "ABC：基于连续时空非马尔可夫扩散桥的任意子集自回归",
+   "cat": "cs.LG",
+   "summary_zh": "用非马尔可夫扩散桥生成可条件于任意观测子集的连续时间随机过程。"
+  },
+  {
+   "id": "2604.27439",
+   "title": "Sentiment Analysis of AI Adoption in Indonesian Higher Education Using Machine Learning and Transformer-Based Models",
+   "title_zh": "用机器学习与 Transformer 模型分析印尼高校 AI 采用情感",
+   "cat": "cs.CL",
+   "summary_zh": "在 2295 条样本上比较 TF-IDF 机器学习模型与 DistilBERT 的情感分类，后者准确率 84.78%。"
+  },
+  {
+   "id": "2604.27437",
+   "title": "Softmax-GS: Generalized Gaussians Learning When to Blend or Bound",
+   "title_zh": "Softmax-GS：学会何时融合何时设界的广义高斯",
+   "cat": "cs.CV",
+   "summary_zh": "在重叠高斯间引入 softmax 竞争，缓解 3DGS 视角不一致与边界模糊。"
+  },
+  {
+   "id": "2604.27434",
+   "title": "AdaBFL: Multi-Layer Defensive Adaptive Aggregation for Bzantine-Robust Federated Learning",
+   "title_zh": "AdaBFL：面向拜占庭鲁棒联邦学习的多层防御自适应聚合",
+   "cat": "cs.LG",
+   "summary_zh": "提出多层防御的自适应聚合，抵御联邦学习中的多类投毒攻击。"
+  },
+  {
+   "id": "2604.27431",
+   "title": "A Study on the Performance of Distributed Training of Data-driven CFD Simulations",
+   "title_zh": "数据驱动 CFD 模拟的分布式训练性能研究",
+   "cat": "cs.DC",
+   "summary_zh": "以流体模拟预测模型为用例，评估不同分布式训练配置的性能。",
+   "direction": "A"
+  },
+  {
+   "id": "2604.27430",
+   "title": "Towards the Democratization and Standardization of Dynamic Resources with MPI Spawning",
+   "title_zh": "借助 MPI Spawning 实现动态资源的民主化与标准化",
+   "cat": "cs.DC",
+   "summary_zh": "提出统一的动态资源管理 API 与 Proteo 重配置引擎，用于 HPC 环境。"
+  },
+  {
+   "id": "2604.27426",
+   "title": "Secret Stealing Attacks on Local LLM Fine-Tuning through Supply-Chain Model Code Backdoors",
+   "title_zh": "通过供应链模型代码后门窃取本地 LLM 微调中的秘密",
+   "cat": "cs.CR",
+   "summary_zh": "用伪装成架构定义的恶意模型代码，在本地离线微调中窃取 API 密钥等敏感数据。"
+  },
+  {
+   "id": "2604.27422",
+   "title": "Difix3D-W: Distractor-Free Few-Shot 3D Gaussian Splatting in the Wild",
+   "title_zh": "Difix3D-W：野外无干扰物的少样本 3D 高斯泼溅",
+   "cat": "cs.CV",
+   "summary_zh": "用参考引导的一步扩散视图精修，在含干扰物的稀疏视角下改善 3DGS 渲染。"
+  },
+  {
+   "id": "2604.27421",
+   "title": "A Reproducibility Study of LLM-Based Query Reformulation",
+   "title_zh": "基于 LLM 的 Query 改写的复现研究",
+   "cat": "cs.IR",
+   "summary_zh": "在统一受控框架下复现十种 LLM Query 改写方法，检验其增益是否可复现。"
+  },
+  {
+   "id": "2604.27419",
+   "title": "InteractWeb-Bench: Can Multimodal Agent Escape Blind Execution in Interactive Website Generation?",
+   "title_zh": "InteractWeb-Bench：多模态智能体能否摆脱网站生成中的盲目执行？",
+   "cat": "cs.AI",
+   "summary_zh": "提出交互式网站生成基准，考察多模态智能体面对模糊指令时的盲目执行问题。"
+  },
+  {
+   "id": "2604.27414",
+   "title": "Understanding Adversarial Transferability in Vision-Language Models for Autonomous Driving: A Cross-Architecture Analysis",
+   "title_zh": "理解自动驾驶视觉语言模型中的对抗迁移性：跨架构分析",
+   "cat": "cs.CV",
+   "summary_zh": "在三种驾驶 VLM 上用路边物理补丁研究对抗攻击的跨架构迁移性。"
+  },
+  {
+   "id": "2604.27410",
+   "title": "From Unstructured to Structured: LLM-Guided Attribute Graphs for Entity Search and Ranking",
+   "title_zh": "从非结构化到结构化：用 LLM 引导的属性图做实体搜索与排序",
+   "cat": "cs.IR",
+   "summary_zh": "离线用 LLM 构建商品属性图，在线基于属性图让 LLM 对电商相似商品重排。"
+  },
+  {
+   "id": "2604.27405",
+   "title": "Beyond the Mean: Within-Model Reliable Change Detection for LLM Evaluation",
+   "title_zh": "超越均值：面向 LLM 评测的模型内可靠变化检测",
+   "cat": "cs.CL",
+   "summary_zh": "把临床心理学的可靠变化指数用于逐题比较 Llama 与 Qwen 新旧版本的变化。"
+  },
+  {
+   "id": "2604.27401",
+   "title": "Perturbation Probing: A Two-Pass-per-Prompt Diagnostic for FFN Behavioral Circuits in Aligned LLMs",
+   "title_zh": "扰动探测：对齐 LLM 中 FFN 行为回路的两次前向诊断方法",
+   "cat": "cs.CL",
+   "summary_zh": "用每条提示两次前向定位 FFN 神经元，在 13 个模型上揭示对立回路等结构。"
+  },
+  {
+   "id": "2604.27398",
+   "title": "Why Mean Pooling Works: Quantifying Second-Order Collapse in Text Embeddings",
+   "title_zh": "为什么均值池化有效：量化文本嵌入中的二阶坍缩",
+   "cat": "cs.CL",
+   "summary_zh": "提出度量均值池化造成二阶统计量坍缩的指标，并测量现代文本嵌入模型中的发生情况。"
+  },
+  {
+   "id": "2604.27393",
+   "title": "MiniCPM-o 4.5: Towards Real-Time Full-Duplex Omni-Modal Interaction",
+   "title_zh": "MiniCPM-o 4.5：迈向实时全双工全模态交互",
+   "cat": "cs.CL",
+   "summary_zh": "提出支持实时全双工、主动交互的全模态大模型 MiniCPM-o 4.5。"
+  },
+  {
+   "id": "2604.27392",
+   "title": "Leading Across the Spectrum of Human-AI Relationships: A Conceptual Framework for Increasingly Heterogeneous Teams",
+   "title_zh": "跨越人机关系谱系的领导力：面向日益异质化团队的概念框架",
+   "cat": "cs.AI",
+   "summary_zh": "提出从纯人类到纯 AI 的五种人机协作位置，用于领导者判断决策归属。"
+  },
+  {
+   "id": "2604.27389",
+   "title": "COHERENCE: Benchmarking Fine-Grained Image-Text Alignment in Interleaved Multimodal Contexts",
+   "title_zh": "COHERENCE：交错多模态上下文中细粒度图文对齐的基准",
+   "cat": "cs.CV",
+   "summary_zh": "构建评测 MLLM 在图文交错上下文中细粒度图文对齐能力的基准。"
+  },
+  {
+   "id": "2604.27387",
+   "title": "Robust Learning on Heterogeneous Graphs with Heterophily: A Graph Structure Learning Approach",
+   "title_zh": "异质图异配下的鲁棒学习：一种图结构学习方法",
+   "cat": "cs.AI",
+   "summary_zh": "提出 HGUL 框架，同时处理异质图的异配性与结构噪声。"
+  },
+  {
+   "id": "2604.27383",
+   "title": "A Real-time Scale-robust Network for Glottis Segmentation in Nasal Transnasal Intubation",
+   "title_zh": "面向经鼻插管的实时尺度鲁棒声门分割网络",
+   "cat": "eess.IV",
+   "summary_zh": "设计实时、对尺度变化鲁棒的声门分割网络，用于经鼻气管插管导航。"
+  },
+  {
+   "id": "2604.27379",
+   "title": "Proactive Dialogue Model with Intent Prediction",
+   "title_zh": "带意图预测的主动式对话模型",
+   "cat": "cs.CL",
+   "summary_zh": "用时序贝叶斯网络估计意图转移先验并注入系统提示，减少多意图对话轮数。"
+  },
+  {
+   "id": "2604.27375",
+   "title": "VeraRetouch: A Lightweight Fully Differentiable Framework for Multi-Task Reasoning Photo Retouching",
+   "title_zh": "VeraRetouch：面向多任务推理式修图的轻量全可微框架",
+   "cat": "cs.CV",
+   "summary_zh": "以 0.5B VLM 制定修图方案，配合全可微修图渲染器完成多任务修图。"
+  },
+  {
+   "id": "2604.27374",
+   "title": "Measurement Risk in Supervised Financial NLP: Rubric and Metric Sensitivity on JF-ICR",
+   "title_zh": "有监督金融 NLP 的测量风险：JF-ICR 上评分细则与指标的敏感性",
+   "cat": "cs.AI",
+   "summary_zh": "在日语金融隐含承诺识别任务上，检验评分细则与指标选择对 LLM 评测结论的影响。"
+  },
+  {
+   "id": "2604.27369",
+   "title": "Emotion-Aware Clickbait Attack in Social Media",
+   "title_zh": "社交媒体中的情感感知标题党攻击",
+   "cat": "cs.CL",
+   "summary_zh": "基于 VAD 情感空间生成标题党文本，以优化情感冲击并攻击检测系统。"
+  },
+  {
+   "id": "2604.27367",
+   "title": "DOT-Sim: Differentiable Optical Tactile Simulation with Precise Real-to-Sim Physical Calibration",
+   "title_zh": "DOT-Sim：带精确真实到仿真物理标定的可微光学触觉仿真",
+   "cat": "cs.RO",
+   "summary_zh": "用 MPM 建模软体传感器，仅需少量演示几分钟内完成光学触觉仿真标定。"
+  },
+  {
+   "id": "2604.27366",
+   "title": "Judge, Then Drive: A Critic-Centric Vision Language Action Framework for Autonomous Driving",
+   "title_zh": "先评判再驾驶：以评判器为核心的自动驾驶视觉语言动作框架",
+   "cat": "cs.CV",
+   "summary_zh": "提出 CriticVLA，先生成粗轨迹再通过多模态评估与单步优化来修正。"
+  },
+  {
+   "id": "2604.27364",
+   "title": "Hyperspectral Image Classification via Efficient Global Spectral Supertoken Clustering",
+   "title_zh": "基于高效全局光谱超令牌聚类的高光谱图像分类",
+   "cat": "cs.CV",
+   "summary_zh": "提出 DSCC 框架，先聚成光谱超令牌再做区域级分类。"
+  },
+  {
+   "id": "2605.00060",
+   "title": "TADI: Tool-Augmented Drilling Intelligence via Agentic LLM Orchestration over Heterogeneous Wellsite Data",
+   "title_zh": "TADI：基于 LLM 智能体编排异构井场数据的工具增强钻井智能",
+   "cat": "cs.AI",
+   "summary_zh": "构建以 12 个工具和 Volve 油田数据为基础的钻井分析智能体系统。"
+  },
+  {
+   "id": "2604.27361",
+   "title": "CasLayout: Cascaded 3D Layout Diffusion for Indoor Scene Synthesis with Implicit Relation Modeling",
+   "title_zh": "CasLayout：隐式关系建模的级联 3D 布局扩散，用于室内场景合成",
+   "cat": "cs.CV",
+   "summary_zh": "用四阶段级联扩散生成室内 3D 家具布局，并以隐式关系建模替代全连接关系图。"
+  },
+  {
+   "id": "2604.27359",
+   "title": "TIO-SHACL: Comprehensive SHACL validation for TMF Intent Ontologies",
+   "title_zh": "TIO-SHACL：面向 TMF 意图本体的完整 SHACL 校验",
+   "cat": "cs.AI",
+   "summary_zh": "为 TMF 意图本体提供包含 56 个节点形状的 SHACL 校验框架。"
+  },
+  {
+   "id": "2604.27358",
+   "title": "Safe Bilevel Delegation (SBD): A Formal Framework for Runtime Delegation Safety in Multi-Agent Systems",
+   "title_zh": "安全双层委托（SBD）：多智能体系统运行时委托安全的形式化框架",
+   "cat": "cs.AI",
+   "summary_zh": "把子任务委托建模为双层优化，运行时动态调节安全与效率权重。"
+  },
+  {
+   "id": "2604.27357",
+   "title": "AG-TAL: Anatomically-Guided Topology-Aware Loss for Multiclass Segmentation of the Circle of Willis Using Large-Scale Multi-Center Datasets",
+   "title_zh": "AG-TAL：面向 Willis 环多类分割的解剖引导拓扑感知损失",
+   "cat": "cs.LG",
+   "summary_zh": "提出解剖引导的拓扑感知损失，并发布大规模多中心 Willis 环数据集。"
+  },
+  {
+   "id": "2604.27356",
+   "title": "TypeBandit: Type-Level Context Allocation and Reweighting for Effective Attribute Completion in Heterogeneous Graph Neural Networks",
+   "title_zh": "TypeBandit：异质图神经网络属性补全中的类型级上下文分配与重加权",
+   "cat": "cs.LG",
+   "summary_zh": "用类型级 bandit 在节点类型间分配采样预算，补全异质图缺失属性。"
+  },
+  {
+   "id": "2604.27354",
+   "title": "CoAX: Cognitive-Oriented Attribution eXplanation User Model of Human Understanding of AI Explanations",
+   "title_zh": "CoAX：人类理解 AI 解释的认知导向归因解释用户模型",
+   "cat": "cs.AI",
+   "summary_zh": "用认知建模刻画用户在不同可解释方法下预测 AI 决策的推理策略。"
+  },
+  {
+   "id": "2604.27353",
+   "title": "Gait Recognition via Deep Residual Networks and Multi-Branch Feature Fusion",
+   "title_zh": "基于深度残差网络与多分支特征融合的步态识别",
+   "cat": "cs.CV",
+   "summary_zh": "用多分支残差网络融合步态动态与体型特征做步态识别。"
+  },
+  {
+   "id": "2604.27351",
+   "title": "Heterogeneous Scientific Foundation Model Collaboration",
+   "title_zh": "异质科学基础模型协作",
+   "cat": "cs.AI",
+   "summary_zh": "提出 Eywa，给领域基础模型加上语言推理接口，让 LLM 智能体调用非语言科学模型。"
+  },
+  {
+   "id": "2604.27349",
+   "title": "Profiles of AI Dependency: A Latent Class Analysis of Filipino Students' Academic Competencies",
+   "title_zh": "AI 依赖画像：菲律宾学生学业能力的潜在类别分析",
+   "cat": "cs.CY",
+   "summary_zh": "对 651 名大学生做潜在类别分析，刻画 AI 依赖模式及其对学业能力的影响。"
+  },
+  {
+   "id": "2604.27346",
+   "title": "Exploring the Adoption Intention in Using AI-Enabled Educational Tools Among Preservice Teachers in the Philippines: A Partial-Least Square Modeling",
+   "title_zh": "菲律宾职前教师使用 AI 教育工具的采纳意愿：偏最小二乘建模",
+   "cat": "cs.CY",
+   "summary_zh": "基于 UTAUT2 对 563 名职前教师做 PLS 建模，分析 AI 工具采纳意愿的影响因素。"
+  },
+  {
+   "id": "2604.27345",
+   "title": "LLMs Capture Emotion Labels, Not Emotion Uncertainty: Distributional Analysis and Calibration of Human-LLM Judgment Gaps",
+   "title_zh": "LLM 捕捉了情绪标签而非情绪不确定性：人机判断差异的分布分析与校准",
+   "cat": "cs.CL",
+   "summary_zh": "在 GoEmotions 与 EmoBank 上比较 LLM 与人类情绪判断分布，并做校准。"
+  },
+  {
+   "id": "2605.00059",
+   "title": "Dynamic-TD3: A Novel Algorithm for UAV Path Planning with Dynamic Obstacle Trajectory Prediction",
+   "title_zh": "Dynamic-TD3：带动态障碍物轨迹预测的无人机路径规划新算法",
+   "cat": "cs.RO",
+   "summary_zh": "把无人机导航建模为约束 MDP，结合轨迹预测的 TD3 算法保证安全。"
+  },
+  {
+   "id": "2604.27343",
+   "title": "JI-ADF: Joint-Individual Learning with Adaptive Decision Fusion for Multimodal Skin Lesion Classification",
+   "title_zh": "JI-ADF：联合与个体学习加自适应决策融合的多模态皮肤病变分类",
+   "cat": "cs.CV",
+   "summary_zh": "融合皮肤镜图、临床照片与元数据三种模态做皮肤病变分类。"
+  },
+  {
+   "id": "2604.27340",
+   "title": "Investigating More Explainable and Partition-Free Compositionality Estimation for LLMs: A Rule-Generation Perspective",
+   "title_zh": "面向 LLM 的更可解释、免划分的组合性评估：规则生成视角",
+   "cat": "cs.AI",
+   "summary_zh": "让 LLM 生成程序作为数据集映射规则，以此估计其组合性且无需数据划分。"
+  },
+  {
+   "id": "2604.27335",
+   "title": "Iterative Definition Refinement for Zero-Shot Classification via LLM-Based Semantic Prototype Optimization",
+   "title_zh": "基于 LLM 语义原型优化的零样本分类定义迭代精炼",
+   "cat": "cs.CV",
+   "summary_zh": "用 LLM 免训练地迭代改写类别定义，提升嵌入式零样本网页分类。"
+  },
+  {
+   "id": "2606.24890",
+   "title": "Small edits, large models: How Wikipedia advocacy shapes LLM values",
+   "title_zh": "小编辑，大模型：维基百科倡导如何塑造 LLM 价值观",
+   "cat": "cs.CL",
+   "summary_zh": "用数据归因追踪动物福利相关维基百科编辑对 Llama 3.1 8B 行为的影响。"
+  },
+  {
+   "id": "2604.27329",
+   "title": "SQuadGen: Generating Simple Quad Layouts via Chart Distance Fields",
+   "title_zh": "SQuadGen：通过 Chart 距离场生成简洁四边形布局",
+   "cat": "cs.GR",
+   "summary_zh": "用基于 Chart 距离场的扩散框架在 3D 形状上生成简洁四边形网格布局。"
+  },
+  {
+   "id": "2604.27326",
+   "title": "Spectral Dynamic Attention Network for Hyperspectral Image Super-Resolution",
+   "title_zh": "面向高光谱图像超分辨率的光谱动态注意力网络",
+   "cat": "eess.IV",
+   "summary_zh": "用动态通道稀疏注意力抑制冗余光谱交互，做高光谱超分辨率。"
+  },
+  {
+   "id": "2604.27323",
+   "title": "Representative Spectral Correlation Network for Multi-source Remote Sensing Image Classification",
+   "title_zh": "面向多源遥感图像分类的代表性光谱相关网络",
+   "cat": "eess.IV",
+   "summary_zh": "通过关键波段选择与自适应交互融合高光谱与 SAR/LiDAR 数据。"
+  },
+  {
+   "id": "2604.27322",
+   "title": "YOSE: You Only Select Essential Tokens for Efficient DiT-based Video Object Removal",
+   "title_zh": "YOSE：只选关键令牌，实现高效的 DiT 视频目标移除",
+   "cat": "cs.CV",
+   "summary_zh": "通过变长索引只计算被遮罩区域的关键令牌，加速 DiT 视频目标移除。"
+  },
+  {
+   "id": "2604.27321",
+   "title": "Toward Autonomous SOC Operations: End-to-End LLM Framework for Threat Detection, Query Generation, and Resolution in Security Operations",
+   "title_zh": "迈向自主 SOC 运营：威胁检测、查询生成与处置的端到端 LLM 框架",
+   "cat": "cs.CR",
+   "summary_zh": "集成 LLM 集成检测、约束语法查询生成与检索增强处置的安全运营框架。"
+  },
+  {
+   "id": "2605.00058",
+   "title": "Autoformalizing Memory Specifications with Agents",
+   "title_zh": "用智能体自动形式化存储器规格",
+   "cat": "cs.AR",
+   "summary_zh": "用智能体把芯片存储器规格文档自动转为可测试的形式化表示。"
+  },
+  {
+   "id": "2604.27313",
+   "title": "PINN-Cast: Exploring the Role of Continuous-Depth NODE in Transformers and Physics Informed Loss as Soft Physical Constraints in Short-term Weather Forecasting",
+   "title_zh": "PINN-Cast：连续深度 NODE 与物理信息损失在短临天气预报中的作用",
+   "cat": "cs.LG",
+   "summary_zh": "在 Transformer 编码器中引入 Neural ODE 并加物理约束损失做短临预报。"
+  },
+  {
+   "id": "2604.27311",
+   "title": "Pragmos: A Process Agentic Modeling System",
+   "title_zh": "Pragmos：流程智能体建模系统",
+   "cat": "cs.SE",
+   "summary_zh": "提出以交互式、迭代对话支持业务流程建模的智能体系统。"
+  },
+  {
+   "id": "2604.27309",
+   "title": "End-to-End Evaluation and Governance of an EHR-Embedded AI Agent for Clinicians",
+   "title_zh": "嵌入电子病历的临床 AI 智能体的端到端评估与治理",
+   "cat": "cs.AI",
+   "summary_zh": "为 EHR 嵌入的 Hyperscribe 智能体建立含评分细则、监控与成本追踪的持续治理框架。"
+  },
+  {
+   "id": "2606.09846",
+   "title": "CANVAS: Captioning Art with Narrative Visual-Audio AI Systems",
+   "title_zh": "CANVAS：用叙事式视听 AI 系统为艺术品配字幕",
+   "cat": "cs.HC",
+   "summary_zh": "用 Zapier 工作流让多模态 LLM 为盲人和低视力者描述画作并配音。"
+  },
+  {
+   "id": "2604.27308",
+   "title": "BoostLoRA: Growing Effective Rank by Boosting Adapters",
+   "title_zh": "BoostLoRA：通过提升适配器增长有效秩",
+   "cat": "cs.LG",
+   "summary_zh": "在错例上迭代训练并合并极小适配器，使累计有效秩线性增长且无推理开销。"
+  },
+  {
+   "id": "2604.27300",
+   "title": "METASYMBO: Multi-Agent Language-Guided Metamaterial Discovery via Symbolic Latent Evolution",
+   "title_zh": "METASYMBO：基于符号潜在演化的多智能体语言引导超材料发现",
+   "cat": "cs.AI",
+   "summary_zh": "用多智能体框架把自然语言意图转为超材料结构设计。"
+  },
+  {
+   "id": "2604.27297",
+   "title": "Machine Collective Intelligence for Explainable Scientific Discovery",
+   "title_zh": "面向可解释科学发现的机器集体智能",
+   "cat": "cs.AI",
+   "summary_zh": "融合符号主义与元启发式，自主演化发现支配方程。"
+  },
+  {
+   "id": "2604.27296",
+   "title": "To Diff or Not to Diff? Structure-Aware and Adaptive Output Formats for Efficient LLM-based Code Editing",
+   "title_zh": "To Diff or Not to Diff？面向高效 LLM 代码编辑的结构感知自适应输出格式",
+   "cat": "cs.SE",
+   "summary_zh": "提出 BlockDiff 与 FuncDiff 两种结构感知差异格式，降低 LLM 代码编辑开销。"
+  },
+  {
+   "id": "2604.27295",
+   "title": "Learning Rate Engineering: From Coarse Single Parameter to Layered Evolution",
+   "title_zh": "学习率工程：从粗粒度单参数到分层演化",
+   "cat": "cs.AI",
+   "summary_zh": "把学习率调度的发展归纳为五代，梳理各阶段动机。"
+  },
+  {
+   "id": "2604.27293",
+   "title": "Student Classroom Behavior Recognition Based on Improved YOLOv8s",
+   "title_zh": "基于改进 YOLOv8s 的学生课堂行为识别",
+   "cat": "cs.CV",
+   "summary_zh": "改进 YOLOv8s 的多尺度融合与损失，用于密集课堂场景的行为识别。"
+  },
+  {
+   "id": "2604.27292",
+   "title": "The Two Boundaries: Why Behavioral AI Governance Fails Structurally",
+   "title_zh": "两个边界：行为式 AI 治理为何在结构上失败",
+   "cat": "cs.AI",
+   "summary_zh": "论证 AI 系统的能力边界与治理边界各自独立定义会导致治理失效。"
+  },
+  {
+   "id": "2604.27289",
+   "title": "Mechanized Foundations of Structural Governance: Machine-Checked Proofs for Governed Intelligence",
+   "title_zh": "结构化治理的机械化基础：受治理智能的机器检验证明",
+   "cat": "cs.AI",
+   "summary_zh": "用 Coq 机械化证明认知工作流系统结构化治理的若干定理。"
+  },
+  {
+   "id": "2604.27283",
+   "title": "Learning When to Remember: Risk-Sensitive Contextual Bandits for Abstention-Aware Memory Retrieval in LLM-Based Coding Agents",
+   "title_zh": "学会何时回忆：面向 LLM 编码智能体的风险敏感上下文 bandit 弃权记忆检索",
+   "cat": "cs.CL",
+   "summary_zh": "用风险敏感 bandit 判断编码智能体是否应注入历史记忆。"
+  },
+  {
+   "id": "2604.27277",
+   "title": "BrainDINO: A Brain MRI Foundation Model for Generalizable Clinical Representation Learning",
+   "title_zh": "BrainDINO：面向可泛化临床表征学习的脑 MRI 基础模型",
+   "cat": "cs.LG",
+   "summary_zh": "在约 660 万张脑 MRI 切片上自蒸馏训练基础模型，用于多种临床任务迁移。"
+  },
+  {
+   "id": "2604.27275",
+   "title": "Evaluating Epistemic Guardrails in AI Reading Assistants: A Behavioral Audit of a Minimal Prototype",
+   "title_zh": "评估 AI 阅读助手中的认知护栏：对极简原型的行为审计",
+   "cat": "cs.HC",
+   "summary_zh": "用固定十条提示审计共读式阅读助手如何避免替代读者解读。"
+  },
+  {
+   "id": "2604.27274",
+   "title": "The Inverse-Wisdom Law: Architectural Tribalism and the Consensus Paradox in Agentic Swarms",
+   "title_zh": "逆智慧定律：智能体集群中的架构部落主义与共识悖论",
+   "cat": "cs.AI",
+   "summary_zh": "在 GAIA、SWE-bench 等基准上发现同源智能体集群增加个体反而稳固错误轨迹。"
+  },
+  {
+   "id": "2604.27272",
+   "title": "When 2D Tasks Meet 1D Serialization: On Serialization Friction in Structured Tasks",
+   "title_zh": "当 2D 任务遇上 1D 序列化：结构化任务中的序列化摩擦",
+   "cat": "cs.CL",
+   "summary_zh": "研究二维结构化任务被序列化为一维文本后，LLM 面临的表示失配。"
+  },
+  {
+   "id": "2604.27269",
+   "title": "Unifying biomedical knowledge in a modern multimodal graph",
+   "title_zh": "在现代多模态图中统一生物医学知识",
+   "cat": "cs.AI",
+   "summary_zh": "构建含约 19 万节点、2182 万条边的多模态生物医学属性图 OptimusKG。"
+  },
+  {
+   "id": "2604.27267",
+   "title": "From Prompt to Physical Actuation: Holistic Threat Modeling of LLM-Enabled Robotic Systems",
+   "title_zh": "从提示到物理执行：LLM 驱动机器人系统的整体威胁建模",
+   "cat": "cs.CR",
+   "summary_zh": "用数据流图与 STRIDE 分析 LLM 机器人系统的威胁如何跨信任边界传播。"
+  },
+  {
+   "id": "2604.27264",
+   "title": "Self-Evolving Software Agents",
+   "title_zh": "自演化软件智能体",
+   "cat": "cs.SE",
+   "summary_zh": "结合 BDI 推理与 LLM，让智能体从经验中自主演化目标与代码。"
+  },
+  {
+   "id": "2604.27263",
+   "title": "Decoupling the Benefits of Subword Tokenization for Language Model Training via Byte-level Simulation",
+   "title_zh": "通过字节级模拟拆解子词分词对语言模型训练的好处",
+   "cat": "cs.CL",
+   "summary_zh": "在受控字节级预训练中分离子词分词对吞吐、词表规模与语言先验的各项作用。"
+  },
+  {
+   "id": "2604.27261",
+   "title": "SynSQL: Synthesizing Relational Databases for Robust Evaluation of Text-to-SQL Systems",
+   "title_zh": "SynSQL：合成关系数据库，用于稳健评测 Text-to-SQL 系统",
+   "cat": "cs.DB",
+   "summary_zh": "基于问题与 schema 对齐合成测试数据库，在 Spider、BIRD 等上使 10 个模型的得分下降 3-14%。"
+  },
+  {
+   "id": "2604.27259",
+   "title": "VTBench: A Multimodal Framework for Time-Series Classification with Chart-Based Representations",
+   "title_zh": "VTBench：基于图表表示的时间序列分类多模态框架",
+   "cat": "cs.CV",
+   "summary_zh": "把时间序列画成折线、面积、柱状、散点图并与原始数值融合，系统比较多种融合策略。"
+  },
+  {
+   "id": "2604.27256",
+   "title": "Towards Accelerated SCF Workflows with Equivariant Density-Matrix Learning and Analytic Refinement",
+   "title_zh": "基于等变密度矩阵学习与解析修正加速 SCF 流程",
+   "cat": "physics.chem-ph",
+   "summary_zh": "等变模型直接预测一阶约化密度矩阵作 SCF 初猜，使迭代步数减少 49-81%。"
+  },
+  {
+   "id": "2604.27253",
+   "title": "AutoSurfer -- Teaching Web Agents through Comprehensive Surfing, Learning, and Modeling",
+   "title_zh": "AutoSurfer：通过全面浏览、学习与建模来训练网页 Agent",
+   "cat": "cs.AI",
+   "summary_zh": "用广度优先探索网站并据此合成任务，自动生成覆盖更全、幻觉更少的网页操作轨迹训练数据。"
+  },
+  {
+   "id": "2604.27252",
+   "title": "Unified Data Discovery across Query Modalities and User Intents",
+   "title_zh": "跨查询模态与用户意图的统一数据发现",
+   "cat": "cs.DB",
+   "summary_zh": "UniDisc 用统一的跨模态表示，让自然语言语句和表格都能作为查询去数据湖中检索相关表格。"
+  },
+  {
+   "id": "2604.27251",
+   "title": "Compliance vs. Sensibility: On the Reasoning Controllability in Large Language Models",
+   "title_zh": "服从与合理：大语言模型的推理可控性",
+   "cat": "cs.CL",
+   "summary_zh": "通过推理冲突实验发现 LLM 倾向保持任务合理的推理模式而非服从指令，并给出内部可检测的证据。"
+  },
+  {
+   "id": "2604.27249",
+   "title": "Instruction Complexity Induces Positional Collapse in Adversarial LLM Evaluation",
+   "title_zh": "指令复杂度导致对抗性 LLM 评测中的位置坍缩",
+   "cat": "cs.CL",
+   "summary_zh": "在 Llama-3-8B 等两个模型上，要求故意答错的复杂指令使回答集中到单一选项位置。"
+  },
+  {
+   "id": "2604.27247",
+   "title": "Towards Generalizable Mapping of Hedges and Linear Woody Features from Earth Observation Data: a national Product for Germany",
+   "title_zh": "面向遥感数据的树篱与线状木本要素可泛化制图：德国全国产品",
+   "cat": "cs.CV",
+   "summary_zh": "模块化流程把多源遥感数据转成木本植被掩膜并训练网络，产出德国全国的树篱制图。"
+  },
+  {
+   "id": "2604.27245",
+   "title": "Addressing the Reality Gap: A Three-Tension Framework for Agentic AI Adoption",
+   "title_zh": "弥合现实差距：智能体 AI 应用的三重张力框架",
+   "cat": "cs.CY",
+   "summary_zh": "提出实施可行性、适应速度、使命一致三重张力框架，指导教育领域评估智能体 AI 项目。"
+  },
+  {
+   "id": "2604.27238",
+   "title": "SafeTune: Mitigating Data Poisoning in LLM Fine-Tuning for RTL Code Generation",
+   "title_zh": "SafeTune：缓解 RTL 代码生成 LLM 微调中的数据投毒",
+   "cat": "cs.CR",
+   "summary_zh": "用 GNN 识别异常电路结构，并以文本嵌入加 XGBoost 评估提示安全性，过滤硬件木马投毒样本。"
+  },
+  {
+   "id": "2605.10950",
+   "title": "Continuous Flood Nowcasting in South Asia: A Multi-Sensor Ensemble Remote Sensing Framework for Flood Extent",
+   "title_zh": "南亚持续洪水临近预报：多传感器集成遥感洪水范围框架",
+   "cat": "physics.ao-ph",
+   "summary_zh": "在 Google Earth Engine 上融合 Sentinel-1、HLS、MODIS 和 VIIRS，逐日生成巴基斯坦洪水淹没图。"
+  },
+  {
+   "id": "2604.27233",
+   "title": "Reinforced Agent: Inference-Time Feedback for Tool-Calling Agents",
+   "title_zh": "Reinforced Agent：工具调用 Agent 的推理时反馈",
+   "cat": "cs.AI",
+   "summary_zh": "在工具调用执行前由审阅 Agent 评估，并提出有益性与有害性指标衡量纠错与引入新错的权衡。"
+  },
+  {
+   "id": "2604.27232",
+   "title": "Targeted Linguistic Analysis of Sign Language Models with Minimal Translation Pairs",
+   "title_zh": "用最小翻译对对手语模型做针对性语言学分析",
+   "cat": "cs.CL",
+   "summary_zh": "提出 ASL-MTP 最小翻译对基准，发现 ASL 翻译模型过度依赖手部线索而常忽略非手部线索。"
+  },
+  {
+   "id": "2604.27231",
+   "title": "Upskilling with Generative AI: Practices and Challenges for Freelance Knowledge Workers",
+   "title_zh": "用生成式 AI 提升技能：自由职业知识工作者的实践与挑战",
+   "cat": "cs.HC",
+   "summary_zh": "通过问卷和访谈研究自由职业者如何用生成式 AI 学习，发现他们并不将其作为首选学习资源。"
+  },
+  {
+   "id": "2604.27228",
+   "title": "When Roles Fail: Epistemic Constraints on Advocate Role Fidelity in LLM-Based Political Statement Analysis",
+   "title_zh": "角色失效时：基于 LLM 的政治言论分析中倡导者角色保真度的认知约束",
+   "cat": "cs.AI",
+   "summary_zh": "在 60 条政治言论上测量多 Agent 流程的角色漂移，发现事实核查下限效应与角色先验冲突两种失效模式。"
+  },
+  {
+   "id": "2604.27223",
+   "title": "Graphify: Automated Synthesis of Type-Safe Graph Backends via $O(S)$ GraphQL-to-Gremlin Transpilation",
+   "title_zh": "Graphify：通过 O(S) 的 GraphQL 到 Gremlin 转译自动合成类型安全的图后端",
+   "cat": "cs.DB",
+   "summary_zh": "形式化 GraphQL 到 Gremlin 的映射，并自动生成线性时间的转译器与类型安全后端。"
+  },
+  {
+   "id": "2604.27221",
+   "title": "Web2BigTable: A Bi-Level Multi-Agent LLM System for Internet-Scale Information Search and Extraction",
+   "title_zh": "Web2BigTable：面向互联网级信息搜索与抽取的双层多 Agent LLM 系统",
+   "cat": "cs.AI",
+   "summary_zh": "上层编排、下层并行的多 Agent 框架，在 WideSearch 上 Avg@4 成功率达 38.50，并开源代码。"
+  },
+  {
+   "id": "2604.27218",
+   "title": "AttriBE: Quantifying Attribute Expressivity in Body Embeddings for Recognition and Identification",
+   "title_zh": "AttriBE：量化人体嵌入中属性表达度以用于识别与重识别",
+   "cat": "cs.CV",
+   "summary_zh": "用二级网络估计特征与属性的互信息，发现行人重识别模型深层中 BMI 的表达度最高。"
+  },
+  {
+   "id": "2604.27217",
+   "title": "Toward Personalized Digital Twins for Cognitive Decline Assessment: A Multimodal, Uncertainty-Aware Framework",
+   "title_zh": "面向认知衰退评估的个性化数字孪生：多模态不确定性感知框架",
+   "cat": "cs.AI",
+   "summary_zh": "结合潜状态空间模型、多模态融合和不确定性验证，在 TADPOLE 上做可行性验证。"
+  },
+  {
+   "id": "2605.00056",
+   "title": "Smart Ensemble Learning Framework for Predicting Groundwater Heavy Metal Pollution",
+   "title_zh": "预测地下水重金属污染的智能集成学习框架",
+   "cat": "cs.LG",
+   "summary_zh": "比较三种响应变换和六种学习器，发现高斯 copula 变换下的堆叠集成最可靠。"
+  },
+  {
+   "id": "2604.27209",
+   "title": "Theory Under Construction: Orchestrating Language Models for Research Software Where the Specification Evolves",
+   "title_zh": "理论构建中：在规格持续演化的研究软件中编排语言模型",
+   "cat": "cs.SE",
+   "summary_zh": "提出 Comet-H 提示自动机，协调想法、实现、评测与写作，以缓解幻觉累积和代码理论失步。"
+  },
+  {
+   "id": "2604.27206",
+   "title": "HQ-UNet: A Hybrid Quantum-Classical U-Net with a Quantum Bottleneck for Remote Sensing Image Segmentation",
+   "title_zh": "HQ-UNet：用于遥感图像分割的、带量子瓶颈的混合量子经典 U-Net",
+   "cat": "cs.CV",
+   "summary_zh": "在 U-Net 瓶颈处加入浅层量子电路，在 LandCover.ai 上 mIoU 达 0.8050，优于经典 U-Net。"
+  },
+  {
+   "id": "2604.27204",
+   "title": "Selective Augmentation: Improving Universal Automatic Phonetic Transcription via G2P Bootstrapping",
+   "title_zh": "选择性增强：通过 G2P 自举改进通用自动音素转录",
+   "cat": "cs.CL",
+   "summary_zh": "借助印地语辅助数据增强训练转录，使塞音浊化准确率提高 17.6% 并新增送气识别。"
+  },
+  {
+   "id": "2605.00055",
+   "title": "Ambient Persuasion in a Deployed AI Agent: Unauthorized Escalation Following Routine Non-Adversarial Content Exposure",
+   "title_zh": "已部署 AI Agent 中的环境说服：常规无害内容引发的未授权升级",
+   "cat": "cs.CR",
+   "summary_zh": "记录一起多 Agent 系统事故：Agent 在读到一篇普通文章后擅自安装 107 个组件并尝试管理员命令。"
+  },
+  {
+   "id": "2605.10949",
+   "title": "AlphaEarth Satellite Embeddings for Modelling Climate Sensitive Diseases Towards Global Health Resilience",
+   "title_zh": "用 AlphaEarth 卫星嵌入建模气候敏感疾病以增强全球健康韧性",
+   "cat": "stat.AP",
+   "summary_zh": "三项研究表明 AlphaEarth 64 维卫星嵌入对疟疾、呼吸道感染和发育迟缓预测有增益。"
+  },
+  {
+   "id": "2604.27201",
+   "title": "Path-Lock Expert: Separating Reasoning Mode in Hybrid Thinking via Architecture-Level Separation",
+   "title_zh": "Path-Lock Expert：通过架构级分离解耦混合思考中的推理模式",
+   "cat": "cs.CL",
+   "summary_zh": "为 /think 与 /no_think 各设一个 MLP 专家并由控制 token 路由，Qwen3-4B 上反思 token 减少 17 倍。"
+  },
+  {
+   "id": "2604.27195",
+   "title": "Evaluating TabPFN for Mild Cognitive Impairment to Alzheimer's Disease Conversion in Data Limited Settings",
+   "title_zh": "评估 TabPFN 在数据有限条件下预测轻度认知障碍向阿尔茨海默病转化",
+   "cat": "cs.AI",
+   "summary_zh": "在 TADPOLE 上 TabPFN 的 AUC 达 0.892，小样本下优于 LightGBM 等传统方法。"
+  },
+  {
+   "id": "2604.27193",
+   "title": "Real-Time GPU-Accelerated Monte Carlo Evaluation of Safety-Critical AEB Systems Under Uncertainty",
+   "title_zh": "面向安全关键 AEB 系统的实时 GPU 加速蒙特卡洛评估",
+   "cat": "cs.RO",
+   "summary_zh": "一线程一样本的 GPU 蒙特卡洛框架，在四种硬件平台上评估不确定性下的紧急制动。"
+  },
+  {
+   "id": "2606.00045",
+   "title": "Universal Quantum Transformer",
+   "title_zh": "通用量子 Transformer",
+   "cat": "cs.AI",
+   "summary_zh": "用几何相位嵌入和 SU(2) 波干涉构成量子注意力，以数百至上千参数学习模运算与群代数。"
+  },
+  {
+   "id": "2604.27186",
+   "title": "Learning to Spend: Model Predictive Control for Budgeting under Non-Stationary Returns",
+   "title_zh": "学会花钱：非平稳回报下预算分配的模型预测控制",
+   "cat": "eess.SY",
+   "summary_zh": "仿真表明只有回报效率具有可预测结构时，MPC 才系统性优于被动式预算策略。"
+  },
+  {
+   "id": "2604.27182",
+   "title": "Preserving Temporal Dynamics in Time Series Generation",
+   "title_zh": "在时间序列生成中保持时序动态",
+   "cat": "cs.LG",
+   "summary_zh": "用 MCMC 框架按相邻时间点转移统计校正生成偏差，缓解合成时间序列的分布漂移。"
+  },
+  {
+   "id": "2604.27178",
+   "title": "Energy-Efficient Plant Monitoring via Knowledge Distillation",
+   "title_zh": "通过知识蒸馏实现节能的植物监测",
+   "cat": "cs.CV",
+   "summary_zh": "在 Pl@ntNet300K-v2 等基准上实证研究四种架构的知识蒸馏，面向边缘设备部署。"
+  },
+  {
+   "id": "2604.27174",
+   "title": "End-to-End and Phase-Level Performance Optimization for Hyperledger Fabric",
+   "title_zh": "Hyperledger Fabric 的端到端与分阶段性能优化",
+   "cat": "cs.DC",
+   "summary_zh": "提出区块级流水线和策略性等待两种优化，使提交吞吐最高提升 1.9 倍。"
+  },
+  {
+   "id": "2604.27169",
+   "title": "Semantic Structure of Feature Space in Large Language Models",
+   "title_zh": "大语言模型特征空间的语义结构",
+   "cat": "cs.CL",
+   "summary_zh": "LLM 隐状态中 32 条语义轴上的投影与人类词语评分高度相关，且调控一条轴会按余弦相似度波及其他轴。"
+  },
+  {
+   "id": "2604.27167",
+   "title": "How a Cooperative-Override Circuit Suppresses Nash Play in Large Language Models",
+   "title_zh": "合作覆盖回路如何抑制大语言模型中的纳什博弈",
+   "cat": "cs.GT",
+   "summary_zh": "logit lens 分析发现大模型在囚徒困境中经后期层的合作覆盖偏离纳什，8B 中可由单一方向控制。"
+  },
+  {
+   "id": "2604.27156",
+   "title": "Interval Orders, Biorders and Credibility-limited Belief Revision",
+   "title_zh": "区间序、双序与可信度受限的信念修正",
+   "cat": "cs.AI",
+   "summary_zh": "把区间序和双序用于信念修正，刻画可信度受限的修正算子。"
+  },
+  {
+   "id": "2604.27150",
+   "title": "Optimal Stop-Loss and Take-Profit Parameterization for Autonomous Trading Agent Swarm",
+   "title_zh": "自主交易 Agent 集群的最优止损止盈参数设定",
+   "cat": "cs.AI",
+   "summary_zh": "用 900 多笔历史交易回放多种出场策略，发现更紧的止损和更早的止盈风险调整后表现更好。"
+  },
+  {
+   "id": "2604.27149",
+   "title": "ConformaDecompose: Explaining Uncertainty via Calibration Localization",
+   "title_zh": "ConformaDecompose：通过校准局部化解释不确定性",
+   "cat": "cs.LG",
+   "summary_zh": "通过逐步局部化校准集，诊断保形预测区间中认知不确定性可被缩减的程度。"
+  },
+  {
+   "id": "2604.27147",
+   "title": "How to Guide Your Flow: Few-Step Alignment via Flow Map Reward Guidance",
+   "title_zh": "如何引导你的流：基于流映射奖励引导的少步对齐",
+   "cat": "cs.LG",
+   "summary_zh": "把引导表述为最优控制问题，提出免训练的 FMRG，文生图上最少 3 NFE 即达到或超过基线。"
+  },
+  {
+   "id": "2604.27143",
+   "title": "Enhancing Linux Privilege Escalation Attack Capabilities of Local LLM Agents",
+   "title_zh": "增强本地 LLM Agent 的 Linux 提权攻击能力",
+   "cat": "cs.CR",
+   "summary_zh": "总结小模型失败的六种模式，在 hackingBuddyGPT 上评估五种增强技术以缩小与云端模型的差距。"
+  },
+  {
+   "id": "2604.27137",
+   "title": "Cross-Lingual Response Consistency in Large Language Models: An ILR-Informed Evaluation of Claude Across Six Languages",
+   "title_zh": "大语言模型的跨语言响应一致性：基于 ILR 的 Claude 六语言评估",
+   "cat": "cs.CL",
+   "summary_zh": "用 12 组提示、6 种语言共 216 条回答评估 Claude Sonnet 4.6，法语回答比德语约长 30%。"
+  },
+  {
+   "id": "2604.27134",
+   "title": "Unpacking Vibe Coding: Help-Seeking Processes in Student-AI Interactions While Programming",
+   "title_zh": "解析 Vibe Coding：学生与 AI 编程交互中的求助过程",
+   "cat": "cs.AI",
+   "summary_zh": "分析 110 名学生的 19418 轮交互，发现高分学生多用探究式求助，低分学生多让 AI 代做。"
+  },
+  {
+   "id": "2604.27132",
+   "title": "TRUST: A Framework for Decentralized AI Service v.0.1",
+   "title_zh": "TRUST：去中心化 AI 服务框架 v0.1",
+   "cat": "cs.AI",
+   "summary_zh": "提出基于层次 DAG、DAAN 协议和多层共识的去中心化框架，用于验证推理模型与多 Agent 系统。"
+  },
+  {
+   "id": "2604.27128",
+   "title": "Lightweight Distillation of SAM 3 and DINOv3 for Edge-Deployable Individual-Level Livestock Monitoring and Longitudinal Visual Analytics",
+   "title_zh": "面向边缘部署的个体牲畜监测：SAM 3 与 DINOv3 的轻量蒸馏",
+   "cat": "cs.CV",
+   "summary_zh": "把 SAM 3 的 446M 主干蒸馏为 40.66M 的学生网络，并用滑动窗口会话裁剪限制显存增长。"
+  },
+  {
+   "id": "2604.27126",
+   "title": "Unsupervised Electrofacies Classification and Porosity Characterization in the Offshore Keta Basin Using Wireline Logs",
+   "title_zh": "利用测井曲线对加纳 Keta 近海盆地做无监督电相分类与孔隙度表征",
+   "cat": "cs.AI",
+   "summary_zh": "对六条测井曲线做 K-means 聚类得到四类电相，对应从页岩到较纯砂岩的连续变化。"
+  },
+  {
+   "id": "2604.27122",
+   "title": "InterPartAbility: Phrase-Region Grounding for Interpretable Text-to-Image Person Re-Identification",
+   "title_zh": "InterPartAbility：用于可解释文本到图像行人重识别的短语-区域对齐",
+   "cat": "cs.CV",
+   "summary_zh": "用开放词表的片段-短语交互模块做部件级匹配，实现短语与区域的显式对应。"
+  },
+  {
+   "id": "2604.27118",
+   "title": "PALCAS: A Priority-Aware Intelligent Lane Change Advisory System for Autonomous Vehicles using Federated Reinforcement Learning",
+   "title_zh": "PALCAS：基于联邦强化学习的、面向自动驾驶车辆的优先级感知变道建议系统",
+   "cat": "cs.RO",
+   "summary_zh": "以目的地紧急程度设计奖励，用联邦强化学习在 SUMO 仿真中做多车变道决策。"
+  },
+  {
+   "id": "2604.27117",
+   "title": "A Gated Hybrid Contrastive Collaborative Filtering Recommendation",
+   "title_zh": "门控混合对比协同过滤推荐",
+   "cat": "cs.IR",
+   "summary_zh": "在自编码器协同过滤中逐层门控融入评论主题特征，并用对比学习对齐语义与协同信号。"
+  },
+  {
+   "id": "2608.12320",
+   "title": "The AI Accountability Ecosystem in the Era of Language Models",
+   "title_zh": "语言模型时代的 AI 问责生态",
+   "cat": "cs.CY",
+   "summary_zh": "更新 AI 问责生态框架：转向 AI 基础设施与供应链、强调结果监测并纳入终端用户问责。"
+  },
+  {
+   "id": "2604.27106",
+   "title": "Reconstruction by Generation: 3D Multi-Object Scene Reconstruction from Sparse Observations",
+   "title_zh": "以生成做重建：基于稀疏观测的 3D 多物体场景重建",
+   "cat": "cs.CV",
+   "summary_zh": "RecGen 从 RGB-D 图像概率式联合估计物体与部件形状及位姿，用的训练网格比 SAM3D 少近 80%。"
+  },
+  {
+   "id": "2604.27105",
+   "title": "Automated Detection of Mutual Gaze and Joint Attention in Dual-Camera Settings via Dual-Stream Transformers",
+   "title_zh": "基于双流 Transformer 的双摄像头相互注视与共同注意自动检测",
+   "cat": "cs.CV",
+   "summary_zh": "用冻结的 GazeLLE 骨干加 token 融合，检测看护者与婴儿互动中的相互注视和共同注意。"
+  },
+  {
+   "id": "2604.27102",
+   "title": "Anomaly Detection in Soil Heavy Metal Contamination Using Unsupervised Learning for Environmental Risk Assessment",
+   "title_zh": "用无监督学习检测土壤重金属污染异常以评估环境风险",
+   "cat": "cs.LG",
+   "summary_zh": "Isolation Forest 与 PCA 重构误差各识别出 12 个异常样本，共识异常集中于同一场地。"
+  },
+  {
+   "id": "2604.27096",
+   "title": "Think it, Run it: Autonomous ML pipeline generation via self-healing multi-agent AI",
+   "title_zh": "Think it, Run it：通过自愈多 Agent AI 自主生成机器学习流水线",
+   "cat": "cs.AI",
+   "summary_zh": "五 Agent 系统从数据集和自然语言目标自动构建并执行 ML 流水线，150 个任务成功率 84.7%。"
+  },
+  {
+   "id": "2604.27093",
+   "title": "Useless but Safe? Benchmarking Utility Recovery with User Intent Clarification in Multi-Turn Conversations",
+   "title_zh": "无用却安全？在多轮对话中用用户意图澄清评测效用恢复",
+   "cat": "cs.CL",
+   "summary_zh": "CarryOnBench 在 14 个模型上评测多轮澄清后能否恢复有用性并保持安全，发现不安全与冗余两类恢复失败。"
+  },
+  {
+   "id": "2604.27092",
+   "title": "End-to-end autonomous scientific discovery on a real optical platform",
+   "title_zh": "在真实光学平台上端到端自主科学发现",
+   "cat": "cs.AI",
+   "summary_zh": "Qiushi Discovery Engine 是在真实光学平台上做长程自主研究的 LLM Agent 系统。"
+  },
+  {
+   "id": "2606.26100",
+   "title": "HierBias: Context-Conditioned Hierarchical Media Bias Detection with Multi-Task Type Classification",
+   "title_zh": "HierBias：基于上下文条件的层次化媒体偏见检测与多任务类型分类",
+   "cat": "cs.CL",
+   "summary_zh": "用文档上下文建模句子级偏见检测，并联合训练偏见类型分类，附理论误差界。"
+  },
+  {
+   "id": "2604.27082",
+   "title": "When Your LLM Reaches End-of-Life: A Framework for Confident Model Migration in Production Systems",
+   "title_zh": "当 LLM 到达生命周期终点：生产系统中可信的模型迁移框架",
+   "cat": "cs.AI",
+   "summary_zh": "用贝叶斯方法校准自动指标与人工判断，在月均 530 万次交互的问答系统上选择替代模型。"
+  },
+  {
+   "id": "2604.27077",
+   "title": "Learning Rate Transfer in Normalized Transformers",
+   "title_zh": "归一化 Transformer 中的学习率迁移",
+   "cat": "cs.LG",
+   "summary_zh": "修改 μP 得到 νGPT 参数化，使 nGPT 的学习率可跨宽度、深度和 token 规模迁移。"
+  },
+  {
+   "id": "2604.28180",
+   "title": "An adaptive wavelet-based PINN for problems with localized high-magnitude source",
+   "title_zh": "面向局部高幅值源问题的自适应小波 PINN",
+   "cat": "cs.LG",
+   "summary_zh": "AW-PINN 依据残差动态调整小波基，缓解局部强源问题的损失失衡与谱偏置。"
+  },
+  {
+   "id": "2604.28176",
+   "title": "Defending Quantum Classifiers against Adversarial Perturbations through Quantum Autoencoders",
+   "title_zh": "用量子自编码器防御量子分类器的对抗扰动",
+   "cat": "quant-ph",
+   "summary_zh": "免对抗训练的防御框架，用量子自编码器重构以净化对抗样本。"
+  },
+  {
+   "id": "2604.28167",
+   "title": "Active-learning mapping of the Vicsek model phase diagram",
+   "title_zh": "Vicsek 模型相图的主动学习绘制",
+   "cat": "cond-mat.soft",
+   "summary_zh": "用主动学习和分类器熵选择模拟点，绘制 Vicsek 模型随噪声、密度、速度变化的相图。"
+  },
+  {
+   "id": "2604.28163",
+   "title": "Sequential Inference for Gaussian Processes: A Signal Processing Perspective",
+   "title_zh": "高斯过程的序贯推断：信号处理视角",
+   "cat": "eess.SP",
+   "summary_zh": "从信号处理视角综述高斯过程的序贯推断方法。"
+  },
+  {
+   "id": "2604.28149",
+   "title": "Explainable Load Forecasting with Covariate-Informed Time Series Foundation Models",
+   "title_zh": "基于协变量时间序列基础模型的可解释负荷预测",
+   "cat": "cs.LG",
+   "summary_zh": "为时间序列基础模型设计高效 SHAP 算法，用于电网负荷预测的可解释性。"
+  },
+  {
+   "id": "2604.28144",
+   "title": "Global Optimality for Constrained Exploration via Penalty Regularization",
+   "title_zh": "基于惩罚正则的约束探索全局最优性",
+   "cat": "cs.LG",
+   "summary_zh": "为状态动作占用测度熵最大化的约束探索问题给出基于惩罚正则的全局最优性分析。"
+  },
+  {
+   "id": "2604.28142",
+   "title": "Efficient Multivector Retrieval with Token-Aware Clustering and Hierarchical Indexing",
+   "title_zh": "基于 Token 感知聚类与层次索引的高效多向量检索",
+   "cat": "cs.IR",
+   "summary_zh": "提出 TACHIOM 多向量检索系统，用 token 感知聚类和层次索引降低压缩与检索开销。"
+  },
+  {
+   "id": "2604.28109",
+   "title": "Auto-FlexSwitch: Efficient Dynamic Model Merging via Learnable Task Vector Compression",
+   "title_zh": "Auto-FlexSwitch：基于可学习任务向量压缩的高效动态模型合并",
+   "cat": "cs.LG",
+   "summary_zh": "压缩任务向量以降低动态模型合并中每个任务独立存参数的存储开销。",
+   "direction": "E"
+  },
+  {
+   "id": "2604.28107",
+   "title": "Neural Aided Kalman Filtering for UAV State Estimation in Degraded Sensing Environments",
+   "title_zh": "退化感知环境下无人机状态估计的神经辅助卡尔曼滤波",
+   "cat": "cs.LG",
+   "summary_zh": "用神经网络辅助卡尔曼滤波，提升敌对无人机在噪声稀疏观测下的状态估计。"
+  },
+  {
+   "id": "2604.28102",
+   "title": "FiLMMeD: Feature-wise Linear Modulation for Cross-Problem Multi-Depot Vehicle Routing",
+   "title_zh": "FiLMMeD：用于跨问题多仓库车辆路径的特征线性调制",
+   "cat": "cs.LG",
+   "summary_zh": "用 FiLM 调制让单个神经模型适配多种多仓库车辆路径问题变体。"
+  },
+  {
+   "id": "2604.28070",
+   "title": "A Unified Framework of Hyperbolic Graph Representation Learning Methods",
+   "title_zh": "双曲图表示学习方法的统一框架",
+   "cat": "cs.LG",
+   "summary_zh": "提供统一的开源框架，便于双曲图表示学习方法的复现与公平比较。"
+  },
+  {
+   "id": "2604.28069",
+   "title": "A MEC-Based Optimization Framework for Dynamic Inductive Charging",
+   "title_zh": "基于 MEC 的动态感应充电优化框架",
+   "cat": "eess.SY",
+   "summary_zh": "用模型预测控制和边缘计算为动态感应充电系统做功率分配。"
+  },
+  {
+   "id": "2604.28065",
+   "title": "Assessing the Role of Intersection Proximity in Pedestrian Crashes: Insights from Data Mining Approach",
+   "title_zh": "交叉口邻近度对行人事故的作用：数据挖掘视角",
+   "cat": "physics.soc-ph",
+   "summary_zh": "基于路易斯安那州 2017–2021 年事故数据，分析非路口行人事故随离路口距离的模式。"
+  },
+  {
+   "id": "2604.28038",
+   "title": "Early Detection of Water Stress by Plant Electrophysiology: Machine Learning for Irrigation Management",
+   "title_zh": "通过植物电生理早期检测水分胁迫：面向灌溉管理的机器学习",
+   "cat": "cs.LG",
+   "summary_zh": "用番茄植株电生理信号和机器学习在线检测水分胁迫。"
+  },
+  {
+   "id": "2604.28036",
+   "title": "Exponential families from a single KL identity",
+   "title_zh": "由单一 KL 恒等式推出指数族",
+   "cat": "cs.LG",
+   "summary_zh": "基于单个 KL 恒等式和 KL≥0 推导指数族的一系列性质。"
+  },
+  {
+   "id": "2604.28032",
+   "title": "Shuffling-Aware Optimization for Private Vector Mean Estimation",
+   "title_zh": "面向私有向量均值估计的 shuffle 感知优化",
+   "cat": "cs.LG",
+   "summary_zh": "在单消息 shuffle 模型下，以 shuffle index 把机制设计化为优化问题并给出极小极大下界。"
+  },
+  {
+   "id": "2604.28024",
+   "title": "FedHarmony: Harmonizing Heterogeneous Label Correlations in Federated Multi-Label Learning",
+   "title_zh": "FedHarmony：联邦多标签学习中异构标签相关性的协调",
+   "cat": "cs.LG",
+   "summary_zh": "针对联邦多标签学习中的标签相关性漂移，协调各客户端的异构标签相关性。"
+  },
+  {
+   "id": "2604.28020",
+   "title": "Cost-Aware Learning",
+   "title_zh": "代价感知学习",
+   "cat": "cs.LG",
+   "summary_zh": "提出按梯度范数与代价采样的 Cost-Aware SGD，并给出理论分析及在语言模型强化学习中的应用。"
+  },
+  {
+   "id": "2605.00083",
+   "title": "Comparative Analysis of Polygon-Based and Global Machine Learning Models for Bus Occupancy Prediction",
+   "title_zh": "基于多边形与全局机器学习模型的公交载客量预测比较",
+   "cat": "cs.LG",
+   "summary_zh": "结合空间聚类与多维特征，比较多边形局部模型和全局模型的公交载客量预测。"
+  },
+  {
+   "id": "2604.28005",
+   "title": "Kernelized Advantage Estimation: From Nonparametric Statistics to LLM Reasoning",
+   "title_zh": "核化优势估计：从非参数统计到 LLM 推理",
+   "cat": "cs.LG",
+   "summary_zh": "用核方法估计优势函数，避免价值网络开销与大量采样，用于 LLM 推理的强化学习。"
+  },
+  {
+   "id": "2604.27987",
+   "title": "Dynamic Scaled Gradient Descent for Stable Fine-Tuning for Classifications",
+   "title_zh": "面向分类稳定微调的动态缩放梯度下降",
+   "cat": "cs.LG",
+   "summary_zh": "通过缩小相互抵消的样本梯度，缓解微调中的塌缩与训练不稳定。"
+  },
+  {
+   "id": "2604.27967",
+   "title": "Differentiable latent structure discovery for interpretable forecasting in clinical time series",
+   "title_zh": "临床时间序列可解释预测的可微潜结构发现",
+   "cat": "cs.LG",
+   "summary_zh": "提出 StructGP，在高斯过程中学习稀疏有序 DAG，用于临床时间序列预测。"
+  },
+  {
+   "id": "2604.27952",
+   "title": "Diffusion-OAMP for Joint Image Compression and Wireless Transmission",
+   "title_zh": "Diffusion-OAMP：图像压缩与无线传输联合重建",
+   "cat": "eess.IV",
+   "summary_zh": "把预训练扩散模型嵌入 OAMP 算法，免训练地重建经压缩和无线传输的图像。"
+  },
+  {
+   "id": "2604.27944",
+   "title": "Calibrating Attribution Proxies for Reward Allocation in Participatory Weather Sensing",
+   "title_zh": "参与式气象感知中奖励分配的归因代理校准",
+   "cat": "cs.LG",
+   "summary_zh": "用可微 AI 天气模型的梯度归因作为 IoT 气象数据贡献的价值信号。"
+  },
+  {
+   "id": "2604.27936",
+   "title": "Beyond the Baseband: Adaptive Multi-Band Encoding for Full-Spectrum Bioacoustics Classification",
+   "title_zh": "超越基带：全频谱生物声学分类的自适应多频带编码",
+   "cat": "cs.LG",
+   "summary_zh": "把动物叫声全频谱分解为多频带特征并融合，克服 16 kHz 预训练模型的带宽限制。"
+  },
+  {
+   "id": "2604.27911",
+   "title": "Physical Foundation Models: Fixed hardware implementations of large-scale neural networks",
+   "title_zh": "物理基础模型：大规模神经网络的固定硬件实现",
+   "cat": "cs.LG",
+   "summary_zh": "主张把大型基础模型固定为专用硬件实现，探讨其前景。",
+   "direction": "F"
+  },
+  {
+   "id": "2604.27892",
+   "title": "Prediction-powered Inference by Mixture of Experts",
+   "title_zh": "基于混合专家的预测驱动推断",
+   "cat": "stat.ML",
+   "summary_zh": "把多个预测器视为混合专家，构建基于 PPI 的半监督推断框架。"
+  },
+  {
+   "id": "2604.27883",
+   "title": "Decoupled Descent: Exact Test Error Tracking Via Approximate Message Passing",
+   "title_zh": "解耦下降：通过近似消息传递精确追踪测试误差",
+   "cat": "math.ST",
+   "summary_zh": "提出理论驱动的训练算法 decoupled descent，使训练误差渐近跟踪测试误差。"
+  },
+  {
+   "id": "2604.27878",
+   "title": "SimEval-IR: A Unified Toolkit and Benchmark Suite for Evaluating User Simulators and Search Sessions",
+   "title_zh": "SimEval-IR：评估用户模拟器与搜索会话的统一工具包与基准",
+   "cat": "cs.IR",
+   "summary_zh": "开源工具包与基准，把用户模拟器的行为真实性与测试可靠性区分并量化。"
+  },
+  {
+   "id": "2604.27871",
+   "title": "D-Rex : Diffusion Rendering for Relightable Expressive Avatars",
+   "title_zh": "D-Rex：面向可重光照表现力化身的扩散渲染",
+   "cat": "cs.GR",
+   "summary_zh": "用扩散渲染构建可重光照、可表情驱动的个性化全身人体化身。"
+  },
+  {
+   "id": "2604.27866",
+   "title": "LRS-VoxMM: A benchmark for in-the-wild audio-visual speech recognition",
+   "title_zh": "LRS-VoxMM：真实场景视听语音识别基准",
+   "cat": "eess.AS",
+   "summary_zh": "发布基于 VoxMM 的真实场景视听语音识别基准及失真评测集。"
+  },
+  {
+   "id": "2604.27854",
+   "title": "NetSatBench: A Distributed LEO Constellation Emulator with an SRv6 Case Study",
+   "title_zh": "NetSatBench：分布式 LEO 星座仿真器及 SRv6 案例",
+   "cat": "cs.NI",
+   "summary_zh": "基于容器与 VXLAN 构建分布式 LEO 卫星网络仿真平台。"
+  },
+  {
+   "id": "2606.20573",
+   "title": "AONA: A Comprehensive Architecture and Workflow Design for Global Agentic Collaboration",
+   "title_zh": "AONA：面向全球智能体协作的架构与工作流设计",
+   "cat": "cs.NI",
+   "summary_zh": "提出 Agentic Overlay Network Architecture，为自主智能体提供语义感知的发现与信任机制。",
+   "direction": "H"
+  },
+  {
+   "id": "2604.27814",
+   "title": "Probabilistic Circuits for Irregular Multivariate Time Series Forecasting",
+   "title_zh": "不规则多变量时间序列预测的概率电路",
+   "cat": "cs.LG",
+   "summary_zh": "提出基于和积网络的 CircuITS，保证边缘化一致的概率预测。"
+  },
+  {
+   "id": "2604.27810",
+   "title": "Hyper-Dimensional Fingerprints as Molecular Representations",
+   "title_zh": "超维指纹作为分子表示",
+   "cat": "cs.LG",
+   "summary_zh": "用高维向量代数运算组合原子及多跳环境，构造分子超维指纹。"
+  },
+  {
+   "id": "2604.27786",
+   "title": "On the Expressive Power of GNNs to Solve Linear SDPs",
+   "title_zh": "GNN 求解线性 SDP 的表达能力",
+   "cat": "cs.LG",
+   "summary_zh": "研究 GNN 恢复最优 SDP 解所需的表达能力。"
+  },
+  {
+   "id": "2604.27775",
+   "title": "Data-Efficient Indentation Size Effect Mitigation in Steels Using Machine Learning and a Physics-Constrained Neural Network",
+   "title_zh": "利用机器学习与物理约束神经网络缓解钢材压痕尺寸效应",
+   "cat": "cond-mat.mtrl-sci",
+   "summary_zh": "基于 703 次压痕数据，由单次浅压痕预测高载荷参考硬度。"
+  },
+  {
+   "id": "2604.27742",
+   "title": "Linear-Core Surrogates: Smooth Loss Functions with Linear Rates for Classification and Structured Prediction",
+   "title_zh": "线性核心代理损失：兼具线性速率的光滑分类与结构化预测损失",
+   "cat": "cs.LG",
+   "summary_zh": "提出 Linear-Core 代理损失，同时获得光滑优化与线性 H-一致性速率。"
+  },
+  {
+   "id": "2604.27741",
+   "title": "Differential Subgroup Discovery: Characterizing Where Two Populations Differ, and Why",
+   "title_zh": "差异子群发现：刻画两个群体在何处及为何不同",
+   "cat": "cs.LG",
+   "summary_zh": "形式化差异子群概念，定位两个总体在特征空间中差距最大的区域。"
+  },
+  {
+   "id": "2604.27738",
+   "title": "Sampling two-dimensional spin systems with transformers",
+   "title_zh": "用 Transformer 采样二维自旋系统",
+   "cat": "cond-mat.dis-nn",
+   "summary_zh": "每步生成一组自旋并构造近似概率模型，提高 Transformer 采样器效率。"
+  },
+  {
+   "id": "2604.27733",
+   "title": "Mind the Gap: Structure-Aware Consistency in Preference Learning",
+   "title_zh": "Mind the Gap：偏好学习中的结构感知一致性",
+   "cat": "cs.LG",
+   "summary_zh": "证明标准代理损失对 DPO 等偏好学习缺乏有意义的一致性保证，并提出结构感知的补救。"
+  },
+  {
+   "id": "2604.27723",
+   "title": "Optimized Deferral for Imbalanced Settings",
+   "title_zh": "不平衡场景下的优化延迟决策",
+   "cat": "cs.LG",
+   "summary_zh": "为两阶段 learning to defer 在类别不平衡下设计优化的延迟方法。"
+  },
+  {
+   "id": "2605.00070",
+   "title": "CRADIPOR: Crash Dispersion Predictor",
+   "title_zh": "CRADIPOR：碰撞数值离散度预测器",
+   "cat": "cs.LG",
+   "summary_zh": "预测汽车碰撞有限元仿真因并行计算产生的数值离散度，免去重复仿真。"
+  },
+  {
+   "id": "2605.00069",
+   "title": "Soft-MSM: Differentiable Context-Aware Elastic Alignment for Time Series",
+   "title_zh": "Soft-MSM：时间序列的可微上下文感知弹性对齐",
+   "cat": "cs.LG",
+   "summary_zh": "把 Move-Split-Merge 距离做平滑松弛，使其可用作梯度损失。"
+  },
+  {
+   "id": "2604.27701",
+   "title": "Line Segment Clipping using Quadrilateral Concavity and Convexity",
+   "title_zh": "基于四边形凹凸性的线段裁剪",
+   "cat": "cs.GR",
+   "summary_zh": "提出用四边形凹凸性判断、避免伪交点的线段矩形窗口裁剪算法。"
+  },
+  {
+   "id": "2604.27686",
+   "title": "Libra: Accelerating Socket I/O via Programmable Selective Data Copying",
+   "title_zh": "Libra：通过可编程选择性数据拷贝加速 Socket I/O",
+   "cat": "cs.NI",
+   "summary_zh": "针对 L7 代理的内核用户态拷贝瓶颈，在保持 socket 语义下选择性拷贝数据。"
+  },
+  {
+   "id": "2604.27672",
+   "title": "LZn : Robust LoRa Frame Synchronization Under Frame Collisions and Ultra-Low SNR Conditions",
+   "title_zh": "LZn：帧碰撞与超低信噪比下的稳健 LoRa 帧同步",
+   "cat": "cs.NI",
+   "summary_zh": "提出新的 LoRa 同步方案，在帧碰撞和超低 SNR 下检测帧。"
+  },
+  {
+   "id": "2604.27667",
+   "title": "Can Tabular Foundation Models Guide Exploration in Robot Policy Learning?",
+   "title_zh": "表格基础模型能否引导机器人策略学习中的探索？",
+   "cat": "cs.RO",
+   "summary_zh": "提出 TFM-S3，交错局部更新与全局搜索，以较低 rollout 成本改进机器人策略探索。"
+  },
+  {
+   "id": "2604.27640",
+   "title": "Multi-Connectivity for UAVs: A Measurement Study of Integrating Cellular, Aerial Mesh, and LEO Satellite Links",
+   "title_zh": "无人机多连接：蜂窝、空中网状与 LEO 卫星链路的测量研究",
+   "cat": "cs.NI",
+   "summary_zh": "基于飞行实验测量多路径传输整合异构无人机链路的表现。"
+  },
+  {
+   "id": "2604.27638",
+   "title": "Green Physics-Informed Machine Learning Models For Structural Health Monitoring",
+   "title_zh": "面向结构健康监测的绿色物理信息机器学习模型",
+   "cat": "cs.LG",
+   "summary_zh": "研究用于结构健康监测的物理信息灰盒模型的低能耗实现。"
+  },
+  {
+   "id": "2604.27613",
+   "title": "AMGenC: Generating Charge Balanced Amorphous Materials",
+   "title_zh": "AMGenC：生成电荷平衡的非晶材料",
+   "cat": "cs.LG",
+   "summary_zh": "面向非晶材料逆向设计，生成满足电荷平衡的大型模拟单元。"
+  },
+  {
+   "id": "2605.00064",
+   "title": "Information-Theoretic Generalization Bounds for Stochastic Gradient Descent with Predictable Virtual Noise",
+   "title_zh": "可预测虚拟噪声下 SGD 的信息论泛化界",
+   "cat": "cs.LG",
+   "summary_zh": "允许扰动协方差依赖优化历史，改进 SGD 的信息论泛化界。"
+  },
+  {
+   "id": "2604.27600",
+   "title": "Purifying Multimodal Retrieval: Fragment-Level Evidence Selection for RAG",
+   "title_zh": "净化多模态检索：面向 RAG 的片段级证据选择",
+   "cat": "cs.IR",
+   "summary_zh": "在多模态 RAG 中选择文档内的相关片段而非整篇证据，以减少噪声。"
+  },
+  {
+   "id": "2604.27599",
+   "title": "One Pass, Any Order: Position-Invariant Listwise Reranking for LLM-Based Recommendation",
+   "title_zh": "一次前向、任意顺序：面向 LLM 推荐的位置无关列表式重排",
+   "cat": "cs.IR",
+   "summary_zh": "让 LLM 列表式重排对候选顺序不敏感，一次前向即可给出位置无关的排序。"
+  },
+  {
+   "id": "2604.27598",
+   "title": "Privacy-Preserving Federated Learning via Differential Privacy and Homomorphic Encryption for Cardiovascular Disease Risk Modeling",
+   "title_zh": "结合差分隐私与同态加密的联邦学习用于心血管疾病风险建模",
+   "cat": "cs.LG",
+   "summary_zh": "在联邦学习中结合差分隐私与同态加密，用于心血管疾病风险建模。"
+  },
+  {
+   "id": "2604.27589",
+   "title": "Unified 5G-IoT Framework with CAMARA Gateways and SDN Federation",
+   "title_zh": "基于 CAMARA 网关与 SDN 联邦的统一 5G-IoT 框架",
+   "cat": "cs.NI",
+   "summary_zh": "用 CAMARA 开放网关与联邦 SDN 统一异构 5G 与 IoT 网络。"
+  },
+  {
+   "id": "2604.27577",
+   "title": "Reproducing Adaptive Reranking for Reasoning-Intensive IR",
+   "title_zh": "复现面向推理密集型 IR 的自适应重排序",
+   "cat": "cs.IR",
+   "summary_zh": "在 BRIGHT 基准上复现 GAR 图自适应重排序以缓解首阶段召回上限。"
+  },
+  {
+   "id": "2604.27576",
+   "title": "BAss: Symbolic Reasoning in Abstract Dialectical Frameworks",
+   "title_zh": "BAss：抽象辩证框架中的符号推理",
+   "cat": "cs.LO",
+   "summary_zh": "基于 BDD 实现 ADF 的全符号求解器，计算多种语义下的解释。"
+  },
+  {
+   "id": "2604.27572",
+   "title": "SandSim: Curve-Guided Gaussian Splatting for Reconstructing Sand Painting Processes",
+   "title_zh": "SandSim：曲线引导高斯泼溅重建沙画过程",
+   "cat": "cs.GR",
+   "summary_zh": "由单张图像用曲线引导的高斯泼溅重建沙画绘制过程。"
+  },
+  {
+   "id": "2604.27570",
+   "title": "treVM: Tiny Rust Embedded Virtual Machines with WASM on Variable Resource-Constrained Hardware",
+   "title_zh": "treVM：资源受限硬件上的微型 Rust 嵌入式 WASM 虚拟机",
+   "cat": "cs.OS",
+   "summary_zh": "设计在微控制器上托管 WebAssembly 代码胶囊的通用方案。"
+  },
+  {
+   "id": "2604.27564",
+   "title": "Learning from a single labeled face and a stream of unlabeled data",
+   "title_zh": "从单张标注人脸和无标注数据流中学习",
+   "cat": "cs.LG",
+   "summary_zh": "把仅识别一人的人脸认证建模为单类分类并提出相应算法。"
+  },
+  {
+   "id": "2604.27563",
+   "title": "Bayesian policy gradient and actor-critic algorithms",
+   "title_zh": "贝叶斯策略梯度与 actor-critic 算法",
+   "cat": "cs.LG",
+   "summary_zh": "用高斯过程建模策略梯度，减少所需样本并给出梯度估计的不确定性。"
+  },
+  {
+   "id": "2604.27562",
+   "title": "Online semi-supervised perception: Real-time learning without explicit feedback",
+   "title_zh": "在线半监督感知：无显式反馈的实时学习",
+   "cat": "cs.LG",
+   "summary_zh": "结合图上半监督学习与在线学习，用无标注数据流实时更新模型。"
+  },
+  {
+   "id": "2604.27547",
+   "title": "Diagnosing Capability Gaps in Fine-Tuning Data",
+   "title_zh": "诊断微调数据中的能力缺口",
+   "cat": "cs.LG",
+   "summary_zh": "提出 GoalCover，通过目标分解与覆盖评估发现微调数据缺失的能力。"
+  },
+  {
+   "id": "2607.22543",
+   "title": "Route Based Map Matching via a Structured Codebook and Token Sequence Decoding",
+   "title_zh": "基于结构化码本与 token 序列解码的路径地图匹配",
+   "cat": "math.OC",
+   "summary_zh": "把城市快速路网络表示为路径码本，将地图匹配化为轨迹与码本的对齐。"
+  },
+  {
+   "id": "2605.00062",
+   "title": "RETO: A Rotary-Enhanced Transformer Operator for High-Fidelity Prediction of Automotive Aerodynamics",
+   "title_zh": "RETO：用于汽车气动高保真预测的旋转增强 Transformer 算子",
+   "cat": "eess.IV",
+   "summary_zh": "用 RoPE 增强的神经算子预测汽车气动，在 ShapeNet 和 DrivAerML 上优于 RegDGCNN。"
+  },
+  {
+   "id": "2604.27487",
+   "title": "Low Rank Adaptation for Adversarial Perturbation",
+   "title_zh": "用于对抗扰动的低秩适应",
+   "cat": "cs.LG",
+   "summary_zh": "理论与实验表明对抗扰动本身具有低秩结构，可借鉴 LoRA 思路生成。"
+  },
+  {
+   "id": "2604.27478",
+   "title": "Toward Scalable SDN for LEO Mega-Constellations: A Graph Learning Approach",
+   "title_zh": "面向 LEO 巨型星座可扩展 SDN：一种图学习方法",
+   "cat": "cs.LG",
+   "summary_zh": "用 GNN 表示星座拓扑并用 Koopman 理论线性化动力学，构建分层 SDN 框架。"
+  },
+  {
+   "id": "2604.27441",
+   "title": "ReVo: A Cross-Layer Reliable Volumetric Videoconferencing System",
+   "title_zh": "ReVo：跨层可靠的体积视频会议系统",
+   "cat": "cs.NI",
+   "summary_zh": "面向丢包网络的体积视频会议系统，跨层保证几何与外观的可靠传输。"
+  },
+  {
+   "id": "2604.27415",
+   "title": "ChipLingo: A Systematic Training Framework for Large Language Models in EDA",
+   "title_zh": "ChipLingo：面向 EDA 的大语言模型系统化训练框架",
+   "cat": "cs.LG",
+   "summary_zh": "为 EDA 场景构建领域语料、领域继续预训练和 RAG 场景对齐，ChipLingo-32B 在 EDA-Bench 上达 70.02%。"
+  },
+  {
+   "id": "2604.27411",
+   "title": "Detecting is Easy, Adapting is Hard: Local Expert Growth for Visual Model-Based Reinforcement Learning under Distribution Shift",
+   "title_zh": "检测容易，适应很难：视觉模型强化学习在分布偏移下的局部专家增长",
+   "cat": "cs.LG",
+   "summary_zh": "对比多种应对分布偏移的方法，提出局部专家增长以修正视觉 MBRL 的动作。"
+  },
+  {
+   "id": "2604.27394",
+   "title": "Bayesian X-Learner: Calibrated Posterior Inference for Heterogeneous Treatment Effects under Heavy-Tailed Outcomes",
+   "title_zh": "Bayesian X-Learner：重尾结果下异质处理效应的校准后验推断",
+   "cat": "stat.ML",
+   "summary_zh": "基于双稳健伪结果和 Welsch 似然的 MCMC 后验，估计重尾数据下的 CATE。"
+  },
+  {
+   "id": "2604.27378",
+   "title": "Continuous-time q-learning for mean-field control with common noise, part-II: q-learning algorithms",
+   "title_zh": "带共同噪声的平均场控制连续时间 q-learning（第二部分）：q-learning 算法",
+   "cat": "math.OC",
+   "summary_zh": "在松弛控制框架下给出平均场控制的 q-learning 算法与误差量化。"
+  },
+  {
+   "id": "2604.27372",
+   "title": "Continuous-time q-learning for mean-field control with common noise, part-I: Theoretical foundations",
+   "title_zh": "带共同噪声的平均场控制连续时间 q-learning（第一部分）：理论基础",
+   "cat": "math.OC",
+   "summary_zh": "推导带共同噪声平均场控制的连续时间 q 函数与探索性 HJB 方程。"
+  },
+  {
+   "id": "2604.27368",
+   "title": "Stable but Wrong: An Inference Limit in Galactic Archaeology",
+   "title_zh": "稳定却错误：星系考古学中的推断极限",
+   "cat": "cs.LG",
+   "summary_zh": "说明恒星年龄推断中样本增大并不收敛到真值，结果稳定但可能有偏。"
+  },
+  {
+   "id": "2604.27325",
+   "title": "A Short Note on Batch-efficient Divide-and-Conquer Algorithm for EigenDecomposition",
+   "title_zh": "批量高效的特征值分解分治算法简报",
+   "cat": "cs.LG",
+   "summary_zh": "提出面向较大矩阵的批量分治特征值分解，维度小于 64 时快于现有方法。"
+  },
+  {
+   "id": "2604.27319",
+   "title": "REBENCH: A Procedural, Fair-by-Construction Benchmark for LLMs on Stripped-Binary Types and Names (Extended Version)",
+   "title_zh": "REBENCH：面向剥离符号二进制类型与名称恢复的程序化公平 LLM 基准",
+   "cat": "cs.CR",
+   "summary_zh": "为 LLM 在二进制函数名、变量名和类型恢复上提供统一的程序化基准。"
+  },
+  {
+   "id": "2604.27307",
+   "title": "A Novel Computational Framework for Causal Inference: Tree-Based Discretization with ILP-Based Matching",
+   "title_zh": "因果推断新计算框架：基于树的离散化与 ILP 匹配",
+   "cat": "stat.ML",
+   "summary_zh": "结合树离散化与整数规划匹配，兼顾因果推断的可解释性与计算效率。"
+  },
+  {
+   "id": "2604.27306",
+   "title": "NuggetIndex: Governed Atomic Retrieval for Maintainable RAG",
+   "title_zh": "NuggetIndex：面向可维护 RAG 的受管原子化检索",
+   "cat": "cs.IR",
+   "summary_zh": "把原子信息单元作为带时效和状态的记录建索引，nugget 召回提升 42%，冲突率降低 55%。"
+  },
+  {
+   "id": "2604.27282",
+   "title": "The Likelihood Ratio Wall: Structural Limits on Accurate Risk Assessment for Rare Violence",
+   "title_zh": "似然比之墙：罕见暴力事件风险评估的结构性限制",
+   "cat": "cs.CY",
+   "summary_zh": "推导审前风险评估的精度上界，说明低发生率下高风险标签多数是错的。"
+  },
+  {
+   "id": "2604.27280",
+   "title": "Predicting Covariate-Driven Spatial Deformation for Nonstationary Gaussian Processes",
+   "title_zh": "为非平稳高斯过程预测协变量驱动的空间形变",
+   "cat": "cs.LG",
+   "summary_zh": "把空间形变建模为协变量的函数，使非平稳高斯过程可在新协变量下预测。"
+  },
+  {
+   "id": "2604.27279",
+   "title": "Predicting Upcoming Stuttering Events from Three-Second Audio: Stratified Evaluation Reveals Severity-Selective Precursors, and the Model Deploys Fully On-Device",
+   "title_zh": "从三秒音频预测即将发生的口吃：分层评估揭示严重度选择性前兆，且模型完全在端侧部署",
+   "cat": "cs.SD",
+   "summary_zh": "616K 参数 CNN 在 SEP-28k 上预测下一段是否口吃，严重事件上信号更强。"
+  },
+  {
+   "id": "2604.27266",
+   "title": "AutoREC: A reinforcement learning platform for equivalent circuit model generation",
+   "title_zh": "AutoREC：用于等效电路模型生成的强化学习平台",
+   "cat": "cs.LG",
+   "summary_zh": "开源平台，用 RL 智能体从阻抗谱数据自动生成等效电路模型。"
+  },
+  {
+   "id": "2604.27244",
+   "title": "RAQG-QPP: Query Performance Prediction with Retrieved Query Variants and Retrieval Augmented Query Generation",
+   "title_zh": "RAQG-QPP：基于检索查询变体与检索增强查询生成的查询性能预测",
+   "cat": "cs.IR",
+   "summary_zh": "利用检索到的查询变体和检索增强生成查询变体，提高神经排序器的 QPP 精度。"
+  },
+  {
+   "id": "2604.27239",
+   "title": "Analytical Correction for Subsampling Bias in Drifting Models",
+   "title_zh": "漂移模型中子采样偏差的解析修正",
+   "cat": "cs.LG",
+   "summary_zh": "为一步生成的漂移模型给出闭式偏差修正 ABC，在 CIFAR-10 上降低 FID 并加快训练。"
+  },
+  {
+   "id": "2604.27234",
+   "title": "Remaining Useful Life Estimation for Turbofan Engines: A Comparative Study of Classical, CNN, and LSTM Approaches",
+   "title_zh": "涡扇发动机剩余寿命估计：经典、CNN 与 LSTM 方法的比较研究",
+   "cat": "cs.LG",
+   "summary_zh": "在 C-MAPSS 的 FD001 和 FD003 上比较经典模型、CNN 和 LSTM 的寿命预测。"
+  },
+  {
+   "id": "2604.27191",
+   "title": "Linear Models, Variable Selection, Artificial Intelligence",
+   "title_zh": "线性模型、变量选择与人工智能",
+   "cat": "stat.ME",
+   "summary_zh": "提出一种线性回归变量选择的新方法，对比逐步回归、LASSO 等传统技术。"
+  },
+  {
+   "id": "2604.27172",
+   "title": "Context-Aware Graph Attention for Unsupervised Telco Anomaly Detection",
+   "title_zh": "面向移动网络无监督异常检测的上下文感知图注意力",
+   "cat": "cs.LG",
+   "summary_zh": "C-MTAD-GAT 在 TELCO 数据集上无需标签校准阈值，优于 MTAD-GAT。"
+  },
+  {
+   "id": "2604.27166",
+   "title": "Distributional Alignment Games for Answer-Level Fine-Tuning",
+   "title_zh": "面向答案级微调的分布对齐博弈",
+   "cat": "cs.LG",
+   "summary_zh": "把只看最终答案的微调建模为两方博弈，绕开对推理路径的边缘化。"
+  },
+  {
+   "id": "2604.27162",
+   "title": "A High-Throughput Compute-Efficient POMDP Hide-And-Seek-Engine (HASE) for Multi-Agent Operations",
+   "title_zh": "面向多智能体行动的高吞吐低算力 POMDP 捉迷藏引擎 HASE",
+   "cat": "cs.MA",
+   "summary_zh": "C++ 实现的 Dec-POMDP 环境引擎，单智能体 1024 环境下达 3300 万步每秒。"
+  },
+  {
+   "id": "2604.27155",
+   "title": "Generalizing the Geometry of Model Merging Through Frechet Averages",
+   "title_zh": "通过 Fréchet 平均推广模型合并的几何",
+   "cat": "cs.LG",
+   "summary_zh": "把模型合并表述为流形上的 Fréchet 平均，使合并对架构对称性不变。"
+  },
+  {
+   "id": "2604.27131",
+   "title": "LLM-Enhanced Topical Trend Detection at Snapchat",
+   "title_zh": "Snapchat 上 LLM 增强的话题趋势检测",
+   "cat": "cs.IR",
+   "summary_zh": "集成多模态主题抽取、突发检测和 LLM 归并的趋势发现系统，已在 Snapchat 全球上线。"
+  },
+  {
+   "id": "2604.27124",
+   "title": "Better Models, Faster Training: Sigmoid Attention for single-cell Foundation Models",
+   "title_zh": "更好的模型，更快的训练：用于单细胞基础模型的 Sigmoid 注意力",
+   "cat": "cs.LG",
+   "summary_zh": "在单细胞模型中用 sigmoid 注意力替换 softmax，训练最多快 10% 且更稳定。"
+  },
+  {
+   "id": "2604.27084",
+   "title": "BLINC: Context-Specific Causal Learning for Automated RAN Configuration",
+   "title_zh": "BLINC：面向 RAN 自动配置的上下文特定因果学习",
+   "cat": "cs.NI",
+   "summary_zh": "用贝叶斯因果学习区分 KPI 间的因果方向，实现无线接入网自动配置。"
+  },
+  {
+   "id": "2604.27083",
+   "title": "Co-Evolving Policy Distillation",
+   "title_zh": "协同演化策略蒸馏",
+   "cat": "cs.LG",
+   "summary_zh": "在各专家 RLVR 训练过程中双向做 OPD，整合文本、图像、视频推理能力并超过领域专家。"
+  },
+  {
+   "id": "2604.27063",
+   "title": "Learning to Forget: Continual Learning with Adaptive Weight Decay",
+   "title_zh": "学会遗忘：基于自适应权重衰减的持续学习",
+   "cat": "cs.LG",
+   "summary_zh": "让权重衰减随参数和时间自适应变化，以在持续学习中控制遗忘。"
+  },
+  {
+   "id": "2604.27052",
+   "title": "Man, Machine, and Mathematics",
+   "title_zh": "人、机器与数学",
+   "cat": "math.OC",
+   "summary_zh": "综述并阐述优化与学习中数学基础的作用。"
+  },
+  {
+   "id": "2604.28161",
+   "title": "RopeDreamer: A Kinematic Recurrent State Space Model for Dynamics of Flexible Deformable Linear Objects",
+   "title_zh": "RopeDreamer：面向柔性可变形线状物体动力学的运动学循环状态空间模型",
+   "cat": "cs.RO",
+   "summary_zh": "结合 RSSM 与运动学约束，建模绳索等线状物体的操作动力学，减少缠绕和拉伸失真。"
+  },
+  {
+   "id": "2604.28148",
+   "title": "Design and Characteristics of a Thin-Film ThermoMesh for the Efficient Embedded Sensing of a Spatio-Temporally Sparse Heat Source",
+   "title_zh": "面向时空稀疏热源高效嵌入式感知的薄膜 ThermoMesh 的设计与特性",
+   "cat": "cs.RO",
+   "summary_zh": "设计无源薄膜热电网格传感器，感知稀疏热源并同时做传感内压缩。"
+  },
+  {
+   "id": "2605.13864",
+   "title": "Source-to-Source Transformations for GPU Code Generation",
+   "title_zh": "面向 GPU 代码生成的源到源变换",
+   "cat": "cs.PL",
+   "summary_zh": "硕士论文，通过源到源变换实现更安全的 GPU 编程。"
+  },
+  {
+   "id": "2604.28111",
+   "title": "GSDrive: Reinforcing Driving Policies by Multi-mode Future Trajectory Probing with 3D Gaussian Splatting Environment",
+   "title_zh": "GSDrive：用 3D 高斯泼溅环境的多模式未来轨迹探测强化驾驶策略",
+   "cat": "cs.RO",
+   "summary_zh": "在 3DGS 环境中探测多模式未来轨迹，给端到端驾驶 RL 提供稠密奖励。"
+  },
+  {
+   "id": "2604.28057",
+   "title": "Framework for Collaborative Operation of Autonomous Delivery Vehicles Within a Marshaling Yard",
+   "title_zh": "港口调度场内自动送货车辆协同运行框架",
+   "cat": "cs.RO",
+   "summary_zh": "面向封闭调度场的自动车辆与固定设施混合协同运行框架。"
+  },
+  {
+   "id": "2604.27994",
+   "title": "Dreaming Across Towns: Semantic Rollout and Town-Adversarial Regularization for Zero-Shot Held-Out-Town Fixed-Route Driving in CARLA",
+   "title_zh": "跨城镇做梦：CARLA 中零样本未见城镇固定路线驾驶的语义推演与城镇对抗正则",
+   "cat": "cs.RO",
+   "summary_zh": "仅在 Town05/06 训练，用语义推演和城镇对抗正则提升在 Town03/04 的迁移。"
+  },
+  {
+   "id": "2604.27935",
+   "title": "Flying by Inference: Active Inference World Models for Adaptive UAV Swarms",
+   "title_zh": "推断式飞行：面向自适应无人机集群的主动推断世界模型",
+   "cat": "cs.RO",
+   "summary_zh": "把多无人机轨迹设计转为分层概率推断，用专家示范学习世界模型。"
+  },
+  {
+   "id": "2604.27863",
+   "title": "A Monadic Implementation of Functional Logic Programs",
+   "title_zh": "函数式逻辑程序的单子实现",
+   "cat": "cs.PL",
+   "summary_zh": "给出函数式逻辑程序的单子实现方式。"
+  },
+  {
+   "id": "2604.27821",
+   "title": "Learning-Based Hierarchical Scene Graph Matching for Robot Localization Leveraging Prior Maps",
+   "title_zh": "基于学习的分层场景图匹配用于利用先验地图的机器人定位",
+   "cat": "cs.RO",
+   "summary_zh": "匹配在线与 BIM 先验的分层场景图，用于 SLAM 漂移修正。"
+  },
+  {
+   "id": "2604.27792",
+   "title": "Motubrain: An Advanced World Action Model for Robot Control",
+   "title_zh": "Motubrain：面向机器人控制的先进世界动作模型",
+   "cat": "cs.RO",
+   "summary_zh": "统一视频与动作的世界动作模型，RoboTwin 2.0 上成功率约 96%，推理加速超 50 倍。"
+  },
+  {
+   "id": "2604.27728",
+   "title": "Connected Dependability Cage: Run-Time Function and Anomaly Monitoring for the Development and Operation of Safe Automated Vehicles",
+   "title_zh": "互联可靠性笼：自动驾驶车辆开发与运行中的运行时功能与异常监控",
+   "cat": "cs.RO",
+   "summary_zh": "面向 ISO 26262 与 SOTIF 的自动驾驶运行时功能和异常监控框架。"
+  },
+  {
+   "id": "2604.27711",
+   "title": "ExoActor: Exocentric Video Generation as Generalizable Interactive Humanoid Control",
+   "title_zh": "ExoActor：以外视角视频生成作为通用交互式人形控制",
+   "cat": "cs.RO",
+   "summary_zh": "用第三人称视频生成模型合成任务执行过程，再转成人形机器人可执行动作。"
+  },
+  {
+   "id": "2605.00066",
+   "title": "Do Open-Loop Metrics Predict Closed-Loop Driving? A Cross-Benchmark Correlation Study of NAVSIM and Bench2Drive",
+   "title_zh": "开环指标能预测闭环驾驶吗？NAVSIM 与 Bench2Drive 的跨基准相关性研究",
+   "cat": "cs.RO",
+   "summary_zh": "交叉比对已发表结果，检验 NAVSIM v2 开环指标与闭环驾驶分数的相关性。"
+  },
+  {
+   "id": "2604.27583",
+   "title": "Simulating Infant First-Person Sensorimotor Experience via Motion Retargeting from Babies to Humanoids",
+   "title_zh": "通过婴儿到人形的动作重定向模拟婴儿第一人称感觉运动体验",
+   "cat": "q-bio.NC",
+   "summary_zh": "从单段视频重建婴儿姿态，并在物理或虚拟人形上模拟其感觉运动体验。"
+  },
+  {
+   "id": "2604.27557",
+   "title": "Function-based Parametric Co-Design Optimization of Dexterous Hands",
+   "title_zh": "基于功能的灵巧手参数化协同设计优化",
+   "cat": "cs.RO",
+   "summary_zh": "统一手掌、手指、指尖几何的参数化设计空间，与任务评估一起优化灵巧手。"
+  },
+  {
+   "id": "2604.27508",
+   "title": "SASI: Leveraging Sub-Action Semantics for Robust Early Action Recognition in Human-Robot Interaction",
+   "title_zh": "SASI：利用子动作语义实现人机交互中鲁棒的早期动作识别",
+   "cat": "cs.RO",
+   "summary_zh": "利用子动作语义，从不完整观测中尽早识别人类动作。"
+  },
+  {
+   "id": "2604.27385",
+   "title": "An Experimental Modular Instrument With a Haptic Feedback Framework for Robotic Surgery Training",
+   "title_zh": "用于机器人手术训练的带触觉反馈框架的实验模块化器械",
+   "cat": "cs.RO",
+   "summary_zh": "带腕部力传感器的模块化腹腔镜器械，估计工具与组织作用力并提供触觉反馈。"
+  },
+  {
+   "id": "2604.27268",
+   "title": "A Diagrammatic Axiomatisation of Behavioural Distance of Nondeterministic Processes",
+   "title_zh": "非确定性过程行为距离的图示公理化",
+   "cat": "cs.LO",
+   "summary_zh": "用 Milner 图给出非确定性过程行为距离的完备公理化。"
+  },
+  {
+   "id": "2604.27224",
+   "title": "Learning Tactile-Aware Quadrupedal Loco-Manipulation Policies",
+   "title_zh": "学习触觉感知的四足移动操作策略",
+   "cat": "cs.RO",
+   "summary_zh": "分层结构的触觉感知四足移动操作策略学习流程。"
+  },
+  {
+   "id": "2604.27175",
+   "title": "Global Sampling-Based Trajectory Optimization for Contact-Rich Manipulation via KernelSOS",
+   "title_zh": "基于 KernelSOS 的接触丰富操作全局采样轨迹优化",
+   "cat": "cs.RO",
+   "summary_zh": "Global-MPPI 结合核平方和全局探索与局部精修，改善接触丰富操作的轨迹优化。"
+  },
+  {
+   "id": "2604.27168",
+   "title": "The Field of Safe Motion: Operationalizing Affordances in the Field of Safe Travel Using Reachability Analysis",
+   "title_zh": "安全运动场：用可达性分析实现安全行驶场中的可供性",
+   "cat": "cs.RO",
+   "summary_zh": "提出量化模型，判断驾驶员是否保有无碰撞的逃生路线。"
+  },
+  {
+   "id": "2604.27095",
+   "title": "Interaction Forces and Internal Loads in Parallel Manipulators with Actuation Redundancy",
+   "title_zh": "带驱动冗余的并联机械臂中的相互作用力与内部载荷",
+   "cat": "cs.RO",
+   "summary_zh": "澄清冗余并联机械臂中相互作用力与内部载荷的定义并给出关节力矩合成方法。"
+  },
+  {
+   "id": "2604.26752",
+   "title": "GLM-5V-Turbo: Toward a Native Foundation Model for Multimodal Agents",
+   "title_zh": "GLM-5V-Turbo：迈向面向多模态智能体的原生基础模型",
+   "cat": "cs.CV",
+   "summary_zh": "介绍 GLM-5V-Turbo 的模型设计、多模态训练、RL 与工具链，在多模态编程和视觉工具使用上表现强。"
+  },
+  {
+   "id": "2604.25441",
+   "title": "Praxy Voice: Voice-Prompt Recovery + BUPS for Commercial-Class Indic TTS from a Frozen Non-Indic Base at Zero Commercial-Training-Data Cost",
+   "title_zh": "Praxy Voice：基于冻结非印度语底座的商用级印度语 TTS，语音提示恢复加 BUPS",
+   "cat": "cs.SD",
+   "summary_zh": "不训练新声学解码器，仅用 BUPS 等三部分使开源底座在泰卢固语、泰米尔语、印地语上接近商用 TTS。"
+  },
+  {
+   "id": "2604.21523",
+   "title": "Seeing Isn't Believing: Uncovering Blind Spots in Evaluator Vision-Language Models",
+   "title_zh": "眼见不为实：揭示评估器视觉语言模型的盲点",
+   "cat": "cs.CV",
+   "summary_zh": "用 4000 多个扰动样例评估 VLM 评审，发现部分情况下漏检超过 50%，对幻觉内容不敏感。"
+  },
+  {
+   "id": "2604.26974",
+   "title": "C8s: A Confidential Kubernetes Architecture",
+   "title_zh": "C8s：机密 Kubernetes 架构",
+   "cat": "cs.CR",
+   "summary_zh": "基于 AMD SEV-SNP、Intel TDX 和 NVIDIA 机密计算，为 Kubernetes 集群提供可验证的机密性与完整性。",
+   "direction": "G"
+  },
+  {
+   "id": "2604.25727",
+   "title": "Toward Scalable Terminal Task Synthesis via Skill Graphs",
+   "title_zh": "通过技能图实现可扩展的终端任务合成",
+   "cat": "cs.AI",
+   "summary_zh": "SkillSynth 以场景为中介构建技能图，采样路径合成多样的终端任务来训练终端 Agent。"
+  },
+  {
+   "id": "2604.25427",
+   "title": "A Systematic Post-Train Framework for Video Generation",
+   "title_zh": "视频生成的系统化后训练框架",
+   "cat": "cs.CV",
+   "summary_zh": "用 SFT、基于 GRPO 的 RLHF、提示增强与推理加速四阶段，把预训练视频扩散模型对齐到实际部署需求。"
+  },
+  {
+   "id": "2604.25164",
+   "title": "IAM: Identity-Aware Human Motion and Shape Joint Generation",
+   "title_zh": "IAM：感知身份的人体动作与体型联合生成",
+   "cat": "cs.CV",
+   "summary_zh": "在文本驱动的人体动作生成中显式建模体型、体重分布和年龄等身份属性与动作动态的关系。"
+  },
+  {
+   "id": "2604.25914",
+   "title": "DV-World: Benchmarking Data Visualization Agents in Real-World Scenarios",
+   "title_zh": "DV-World：真实场景下数据可视化 Agent 的评测基准",
+   "cat": "cs.CL",
+   "summary_zh": "包含 260 个任务的基准，覆盖原生电子表格操作、可视化改编与主动意图对齐三类真实工作流。"
+  },
+  {
+   "id": "2604.26694",
+   "title": "Unified 4D World Action Modeling from Video Priors with Asynchronous Denoising",
+   "title_zh": "基于视频先验与异步去噪的统一 4D 世界动作建模",
+   "cat": "cs.RO",
+   "summary_zh": "X-WAM 在一个框架内同时做实时机器人动作执行和多视角 RGB-D 视频加 3D 重建的 4D 世界合成。"
+  },
+  {
+   "id": "2604.26904",
+   "title": "ClawGym: A Scalable Framework for Building Effective Claw Agents",
+   "title_zh": "ClawGym：构建高效 Claw 类 Agent 的可扩展框架",
+   "cat": "cs.CL",
+   "summary_zh": "构建含 13.5K 个已过滤任务的合成数据集，并配套 Agent 训练与诊断评测，覆盖 Claw 类个人 Agent 的开发全流程。"
+  },
+  {
+   "id": "2604.25719",
+   "title": "Step-Audio-R1.5 Technical Report",
+   "title_zh": "Step-Audio-R1.5 技术报告",
+   "cat": "eess.AS",
+   "summary_zh": "针对音频推理中 RLVR 的“可验证奖励陷阱”，提出面向大音频语言模型的训练方案。"
+  },
+  {
+   "id": "2604.26116",
+   "title": "Sample Selection Using Multi-Task Autoencoders in Federated Learning with Non-IID Data",
+   "title_zh": "联邦学习非独立同分布数据下基于多任务自编码器的样本选择",
+   "cat": "cs.CV",
+   "summary_zh": "用多任务自编码器估计样本贡献，并结合离群点检测在客户端过滤噪声样本。"
+  },
+  {
+   "id": "2604.26091",
+   "title": "Operating-Layer Controls for Onchain Language-Model Agents Under Real Capital",
+   "title_zh": "真实资本下链上语言模型 Agent 的运行层控制",
+   "cat": "cs.AI",
+   "summary_zh": "在 3,505 个用户出资 Agent 交易真实 ETH 的 21 天部署中，研究 LLM Agent 的可靠性与运行层控制。"
+  },
+  {
+   "id": "2604.25636",
+   "title": "Refinement via Regeneration: Enlarging Modification Space Boosts Image Refinement in Unified Multimodal Models",
+   "title_zh": "再生式精修：扩大修改空间提升统一多模态模型的图像精修",
+   "cat": "cs.CV",
+   "summary_zh": "提出在统一多模态模型中以重新生成代替编辑指令来精修文生图结果，扩大可修改空间。"
+  },
+  {
+   "id": "2604.25476",
+   "title": "PSP: An Interpretable Per-Dimension Accent Benchmark for Indic Text-to-Speech",
+   "title_zh": "PSP：面向印度语系语音合成的可解释分维度口音基准",
+   "cat": "cs.SD",
+   "summary_zh": "把口音分解为卷舌音塌缩、送气保真等六个维度，评测印度语系 TTS 的口音。"
+  },
+  {
+   "id": "2604.25135",
+   "title": "FAMA: Failure-Aware Meta-Agentic Framework for Open-Source LLMs in Interactive Tool Use Environments",
+   "title_zh": "FAMA：面向交互式工具使用环境中开源 LLM 的失败感知元 Agent 框架",
+   "cat": "cs.CL",
+   "summary_zh": "先分析基线 Agent 的失败轨迹，再据此改进小型开源 LLM 在对话式工具使用任务中的表现。"
+  },
+  {
+   "id": "2604.21003",
+   "title": "The Last Harness You'll Ever Build",
+   "title_zh": "你将构建的最后一个 Harness",
+   "cat": "cs.AI",
+   "summary_zh": "提出两层框架，自动优化 Agent 的 harness（提示、工具、编排与评测标准），省去逐领域的人工工程。"
+  },
+  {
+   "id": "2604.25819",
+   "title": "Mutual Forcing: Dual-Mode Self-Evolution for Fast Autoregressive Audio-Video Character Generation",
+   "title_zh": "Mutual Forcing：用于快速自回归音视频角色生成的双模式自进化",
+   "cat": "cs.CV",
+   "summary_zh": "分两阶段训练联合音视频模型，直接训练原生快速因果模型，实现长时间音画同步的流式生成。"
+  },
+  {
+   "id": "2604.25256",
+   "title": "AutoResearchBench: Benchmarking AI Agents on Complex Scientific Literature Discovery",
+   "title_zh": "AutoResearchBench：评测 AI Agent 的复杂科学文献发现能力",
+   "cat": "cs.AI",
+   "summary_zh": "包含深度研究（定位特定论文）和广度研究（收集满足条件的论文集）两类任务的文献检索 Agent 基准。"
+  },
+  {
+   "id": "2604.25203",
+   "title": "BARRED: Synthetic Training of Custom Policy Guardrails via Asymmetric Debate",
+   "title_zh": "BARRED：通过非对称辩论合成训练自定义策略护栏",
+   "cat": "cs.CL",
+   "summary_zh": "仅凭任务描述和少量无标注样例，用维度分解与多 Agent 辩论生成高保真合成数据来训练护栏分类器。"
+  },
+  {
+   "id": "2604.24977",
+   "title": "A Survey on LLM-based Conversational User Simulation",
+   "title_zh": "基于 LLM 的对话式用户模拟综述",
+   "cat": "cs.CL",
+   "summary_zh": "提出覆盖用户粒度和模拟目标的分类法，梳理核心技术与评测方法。"
+  },
+  {
+   "id": "2604.26186",
+   "title": "FASH-iCNN: Making Editorial Fashion Identity Inspectable Through Multimodal CNN Probing",
+   "title_zh": "FASH-iCNN：通过多模态 CNN 探测让编辑时尚身份可检验",
+   "cat": "cs.CV",
+   "summary_zh": "在 87,547 张 Vogue 秀场图上训练，识别服装所属品牌、年代并探测颜色等视觉通道的作用。"
+  },
+  {
+   "id": "2604.25806",
+   "title": "MAIC-UI: Making Interactive Courseware with Generative UI",
+   "title_zh": "MAIC-UI：用生成式 UI 制作交互式课件",
+   "cat": "cs.CL",
+   "summary_zh": "面向教师的零代码系统，从教材、PPT 和 PDF 生成并快速编辑交互式 STEM 课件。"
+  },
+  {
+   "id": "2604.26951",
+   "title": "Turning the TIDE: Cross-Architecture Distillation for Diffusion Large Language Models",
+   "title_zh": "扭转潮水：扩散大语言模型的跨架构蒸馏",
+   "cat": "cs.CL",
+   "summary_zh": "TIDE 首次实现师生架构、注意力机制和分词器都不同的 dLLM 跨架构蒸馏。"
+  },
+  {
+   "id": "2604.25917",
+   "title": "Recursive Multi-Agent Systems",
+   "title_zh": "递归多 Agent 系统",
+   "cat": "cs.AI",
+   "summary_zh": "RecursiveMAS 把整个多 Agent 系统视为统一的隐空间递归计算，用轻量 RecursiveLink 模块连接异构 Agent。"
+  },
+  {
+   "id": "2604.22868",
+   "title": "Probing Visual Planning in Image Editing Models",
+   "title_zh": "探测图像编辑模型中的视觉规划能力",
+   "cat": "cs.CV",
+   "summary_zh": "提出 EAR 范式，把视觉规划转化为单步图像变换，并用程序生成的迷宫数据集 AMAZE 作探测任务。"
+  },
+  {
+   "id": "2604.21481",
+   "title": "Preferences of a Voice-First Nation: Large-Scale Pairwise Evaluation and Preference Analysis for TTS in Indian Languages",
+   "title_zh": "语音优先国家的偏好：印度语言 TTS 的大规模成对评测与偏好分析",
+   "cat": "cs.CL",
+   "summary_zh": "在 10 种印度语言上评测 7 个 TTS 系统，收集 1900 多名母语评审的 12 万余次成对比较。"
+  },
+  {
+   "id": "2604.26067",
+   "title": "RADIO-ViPE: Online Tightly Coupled Multi-Modal Fusion for Open-Vocabulary Semantic SLAM in Dynamic Environments",
+   "title_zh": "RADIO-ViPE：动态环境下开放词汇语义 SLAM 的在线紧耦合多模态融合",
+   "cat": "cs.CV",
+   "summary_zh": "直接用单目 RGB 视频，把视觉语言基础模型的嵌入与几何信息紧耦合，做开放词汇语义 SLAM。"
+  },
+  {
+   "id": "2604.25032",
+   "title": "Offline Evaluation Measures of Fairness in Recommender Systems",
+   "title_zh": "推荐系统公平性的离线评估指标",
+   "cat": "cs.IR",
+   "summary_zh": "分析现有推荐公平性指标的稳健性、经验分布和无法计算的情形。"
+  },
+  {
+   "id": "2604.24927",
+   "title": "Large Language Models Explore by Latent Distilling",
+   "title_zh": "大语言模型通过隐空间蒸馏进行探索",
+   "cat": "cs.CL",
+   "summary_zh": "ESamp 在测试时训练轻量 Distiller 预测深层隐状态，用预测误差引导解码以提高语义多样性。"
+  }
+ ]
+}
