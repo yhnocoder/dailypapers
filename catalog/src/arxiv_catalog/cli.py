@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import Annotated
 
 import duckdb
-import pyarrow.fs as pafs
 import typer
 
 from . import config as cfg
@@ -12,7 +11,7 @@ from . import harvest as harvest_mod
 from . import oai
 from .kaggle import import_snapshot
 from .merge import merge_month, pending_months
-from .store import Store
+from .store import Store, upload_tree
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -86,19 +85,10 @@ def merge(
 def upload(
     source: Annotated[Path, typer.Argument(help="Local root holding catalog/... (as written with --root)")],
     overwrite: bool = False,
+    root: Root = None,
 ) -> None:
-    store = Store.open(None)
-    local = Path(source).resolve() / "catalog"
-    files = sorted(p for p in local.rglob("*") if p.is_file())
-    names = [p.relative_to(local).as_posix() for p in files]
-    taken = [n for n in names if store.exists(n)]
-    if taken and not overwrite:
-        raise SystemExit(f"already in R2: {taken}")
-    for path, name in zip(files, names, strict=True):
-        pafs.copy_files(
-            str(path), store.path(name), source_filesystem=pafs.LocalFileSystem(), destination_filesystem=store.fs
-        )
-        typer.echo(f"uploaded {name} ({path.stat().st_size} bytes)")
+    for name, size in upload_tree(source, Store.open(root), overwrite):
+        typer.echo(f"uploaded {name} ({size} bytes)")
 
 
 @app.command()

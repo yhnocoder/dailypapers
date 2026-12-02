@@ -80,6 +80,11 @@ class Store:
         self._ensure_parent(name)
         pq.write_table(table.cast(SCHEMA), self.path(name), filesystem=self.fs, compression="zstd")
 
+    def put_file(self, name: str, source: Path) -> None:
+        self._ensure_parent(name)
+        with self.fs.open_output_stream(self.path(name)) as stream:
+            stream.write(source.read_bytes())
+
     def delete(self, name: str) -> None:
         self.fs.delete_file(self.path(name))
 
@@ -96,3 +101,17 @@ class Store:
 
     def dataset(self) -> ds.Dataset:
         return ds.dataset([self.path(n) for n in self.names()], schema=SCHEMA, format="parquet", filesystem=self.fs)
+
+
+def upload_tree(source: Path, store: Store, overwrite: bool = False) -> list[tuple[str, int]]:
+    local = source.resolve() / PREFIX
+    files = sorted(p for p in local.rglob("*") if p.is_file())
+    if not files:
+        raise SystemExit(f"no files under {local}")
+    names = [p.relative_to(local).as_posix() for p in files]
+    taken = [n for n in names if store.exists(n)]
+    if taken and not overwrite:
+        raise SystemExit(f"already in the store: {taken}")
+    for path, name in zip(files, names, strict=True):
+        store.put_file(name, path)
+    return [(n, p.stat().st_size) for p, n in zip(files, names, strict=True)]
