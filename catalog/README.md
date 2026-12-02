@@ -25,5 +25,5 @@ arXiv 元数据库：2026 年以来目标分类里每篇论文的每个版本一
 
 - `.github/workflows/catalog-harvest.yml`：周一到周五 04:30、06:30 UTC。
 - `.github/workflows/catalog-merge.yml`：每月 1 号 09:00 UTC。
-- `.github/workflows/catalog-upload.yml`：手动触发，把临时分支上 `import-kaggle` 生成的文件传到 R2。
+- Kaggle 历史导入在本机跑 `scripts/import_kaggle.sh`（下载快照、`import-kaggle`、`upload`），需要读写 R2 的凭据。
 - 测试：`uv run pytest`，只用 `tests/fixtures/` 里存下的真实 OAI 响应和 Kaggle 样例，不连网。
