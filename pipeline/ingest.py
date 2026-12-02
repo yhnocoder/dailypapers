@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from batch_date import ET, is_batch, latest_batch  # noqa: E402
-from fetch_arxiv import query, window  # noqa: E402
+from fetch_arxiv import by_ids, search, window  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POOL = os.path.join(ROOT, "data", "papers")
@@ -109,22 +109,17 @@ def fetch(batch, work):
     c, ts = cfg(), topics()
     cats = sorted({x for t in ts for x in t["categories"]})
     a, b = window(date.fromisoformat(batch))
-    w = f"submittedDate:[{a} TO {b}]"
     papers = {}
-    # arXiv's query string gets long with many OR terms; split into chunks of 6 categories
-    for i in range(0, len(cats), 6):
-        q = " OR ".join(f"cat:{x}" for x in cats[i:i + 6])
-        for p in query(f"({q}) AND {w}"):
-            p["src"] = ["arxiv"]
-            papers.setdefault(p["id"], p)
+    for p in search(cats, a, b):
+        p["src"] = ["arxiv"]
+        papers.setdefault(p["id"], p)
     n_arxiv = len(papers)
     extras = hot_extras(batch)
     known = recent_pool_ids(batch)
     missing = [i for i in extras if i not in papers and i not in known]
-    for i in range(0, len(missing), 50):
-        for p in query("", id_list=",".join(missing[i:i + 50])):
-            p["src"] = sorted(extras.get(p["id"], set()))
-            papers.setdefault(p["id"], p)
+    for p in by_ids(missing):
+        p["src"] = sorted(extras.get(p["id"], set()))
+        papers.setdefault(p["id"], p)
     for pid, s in extras.items():  # mark arXiv papers that are already hot
         if pid in papers and papers[pid]["src"][0] == "arxiv":
             papers[pid]["src"] = ["arxiv"] + sorted(s)

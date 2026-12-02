@@ -83,8 +83,8 @@ def arxiv_titles(ids):
     if not ids:
         return {}
     try:
-        from fetch_arxiv import query
-        return {p["id"]: p["title"] for i in range(0, len(ids), 50) for p in query("", id_list=",".join(ids[i:i + 50]))}
+        from fetch_arxiv import by_ids
+        return {p["id"]: p["title"] for p in by_ids(ids)}
     except Exception as e:  # the board still works without them: the row shows the arXiv id
         print(f"WARNING arXiv titles: {e}", file=sys.stderr)
         return {}
