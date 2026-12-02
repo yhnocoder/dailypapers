@@ -10,9 +10,10 @@
  "rules_version": "v2",
  "overview": {
   "guide": [
-   "本期最集中的话题是让视频生成少花算力。[[@2611.33268|JetDiffusion]] 把 Wan2.1-14B 生成 720p 视频的耗时在 RTX 5090 上从约 3,177 秒压到 11.6 秒，核心是一种可训练的 90% 稀疏加 4-bit [[nvfp4|NVFP4]] 注意力 ==VSQA==。读它时要注意 **273 倍里约 32 倍来自去掉 CFG 和少走步**，且 3,177 秒是外推估计。少步蒸馏本身的毛病是另外两篇的话题：[[@2611.29431|HorizonFlow]] 发现 [[dmd|DMD]] 蒸馏里画质几百次迭代就收敛、运动远远落后，把两者的修正分开后，600 次迭代就把 Wan2.1-T2V-1.3B 蒸成 4 步模型；[[@2611.30728|Decide-then-Render]] 发现少步采样偏离 50 步结果是因为构图在最早几步就定了，于是先用半分辨率定构图、再按原种子渲染细节，免训练，快 11–25 倍。视频生成的另一头是可控性：[[@2611.34457|ProxyGenBench]] 用粗糙的 3D 动画草稿指定场景布局、运动和镜头，评测 5 个视频生成模型，发现草稿越细，模型补全缺失内容反而可能越差；[[@2611.34290|StateWeaver]] 用多 Agent 协作生成长视频，把审片时发现的状态差异转成对参考图的修改要求，让后续镜头继承已确认的状态。",
+   "本期最集中的话题是让视频生成少花算力。[[@2611.33268|JetDiffusion]] 把 Wan2.1-14B 生成 720p 视频的耗时在 RTX 5090 上从约 3,177 秒压到 11.6 秒，核心是一种可训练的 90% 稀疏加 4-bit [[nvfp4|NVFP4]] 注意力 ==VSQA==。不过 **273 倍里约 32 倍来自去掉 CFG 和少走步**，而且 3,177 秒是外推估计。少步蒸馏本身的毛病是另外两篇的话题：[[@2611.29431|HorizonFlow]] 发现 [[dmd|DMD]] 蒸馏里画质几百次迭代就收敛、运动远远落后，把两者的修正分开后，600 次迭代就把 Wan2.1-T2V-1.3B 蒸成 4 步模型；[[@2611.30728|Decide-then-Render]] 发现少步采样偏离 50 步结果是因为构图在最早几步就定了，于是先用半分辨率定构图、再按原种子渲染细节，免训练，快 11–25 倍。视频生成的另一头是可控性：[[@2611.34457|ProxyGenBench]] 用粗糙的 3D 动画草稿指定场景布局、运动和镜头，评测 5 个视频生成模型，发现草稿越细，模型补全缺失内容反而可能越差；[[@2611.34290|StateWeaver]] 用多 Agent 协作生成长视频，把审片时发现的状态差异转成对参考图的修改要求，让后续镜头继承已确认的状态。",
    "训练侧两篇各省一样东西。[[@2611.29064|UNIFIED]] 让同一个扩散 Transformer 兼做编码、生成和解码，关键是每个位置在三种任务里都指同一块图像；ImageNet 256 上 215M 参数的 [[gfid-rfid|gFID]] 为 2.08（越低越好），好于同参数的 UNITE。但它每次前向的计算量是 UNITE 的 1.63 倍，**按训练算力对齐后两者只差 0.03 以内**，省的主要是参数。[[@2611.29138|GC-REPA]] 把预训练图像表征拆开用：图像级信息当条件，图像内信息交给 REPA 监督，SiT-XL/2 用 200K 次迭代就达到 REPA 训 4M 次的 FID。",
-   "[[@2611.33232|一项 RL 与 best-of-N 的对比研究]] 在 SD3.5-M 上问一张 Flow-GRPO 图值几张底模图：不涉及物体相对位置的提示，翻底模 3 张就能追平；涉及位置时翻满 8 张找到正确图的比例只有 51.9%，RL 是 92.4%。**只用检测器或只用 VLM 当裁判，结论会分别偏向 RL 或 best-of-N。**想改 RL 算法本身的可以对照着读 [[@2611.30986|iTDM]]，它修正了前向扩散 RL 中 baseline 引起的梯度漂移，在 GenEval2 上收敛快近 3 倍。"
+   "视频世界模型还有一个记忆问题：镜头离开某处再回来，画面要和第一次看到的一样。[[@2611.28878|Paintress]] 和 [[@2611.32445|M2R]] 都从代码或网格搭出的 3D 世界出发，这类世界的几何本来就不会变，会变的是视频渲染器补出来的外观。Paintress 把已生成的画面写进一份 3D Gaussian 外观记忆，回到原处时渲染出来当生成条件。作者为此做了基准 Expedition-33：让目标离开视野 15、30 或 60 秒后再回来，和各系统自己第一次生成的画面比。目标区域的 LPIPS（越低越接近）Paintress 是 0.1220，对比系统 CWM 是 0.2731；离开 60 秒后的偏差，也比 CWM 等三个系统离开 15 秒时更小。M2R 则把渲染器自己的特征存在网格表面上，物体移动后外观跟着它走。",
+   "[[@2611.33232|一项 RL 与 best-of-N 的对比研究]] 在 SD3.5-M 上问一张 Flow-GRPO 图值几张底模图：不涉及物体相对位置的提示，翻底模 3 张就能追平；涉及位置时翻满 8 张找到正确图的比例只有 51.9%，RL 是 92.4%。**只用检测器或只用 VLM 当裁判，结论会分别偏向 RL 或 best-of-N。**RL 算法本身也有改进：[[@2611.30986|iTDM]] 修正了前向扩散 RL 中 baseline 引起的梯度漂移，在 GenEval2 上收敛快近 3 倍。"
   ]
  },
  "funnel": [
@@ -26,7 +27,7 @@
   ],
   [
    "入选",
-   22
+   23
   ],
   [
    "⭐ 精读",
@@ -593,6 +594,30 @@
    }
   },
   {
+   "id": "2611.28878",
+   "title": "Eidetic Code World Model",
+   "title_zh": "Eidetic 代码世界模型",
+   "affiliation": "",
+   "primary_cat": "cs.CV",
+   "direction": "D",
+   "star": false,
+   "score": 0.5,
+   "links": {
+    "abs": "https://arxiv.org/abs/2611.28878",
+    "pdf": "https://arxiv.org/pdf/2611.28878",
+    "code": null
+   },
+   "summary_zh": "Paintress 用可执行几何代理加三维高斯外观记忆，使世界模型在重访场景时保持一致。",
+   "abstract_zh": "可执行代码能够保留世界的结构布局，但视频渲染器在已访问过的地点离开相机视野后，往往会改变它们的外观。我们提出 Paintress，一种以代码为条件的世界模型，它在共享的度量坐标系中，把可执行的几何代理与独立参数化的 3D Gaussian 外观记忆结合起来。几何代理负责约束结构和可见性，3D Gaussian 则记录生成的观测帧所合成的视觉外观。为了兼顾稳定的增量融合与一致的读出，Paintress 把写入和读取分开：新生成的帧在置信度门控的筛选下更新一份持久的原始 Gaussian 地图，而一份克隆出来的读取副本则对照观测档案做全局优化，并带着覆盖掩码渲染出来，作为生成的条件。我们还提出 ==Expedition-33==，一个衡量生成外观保持能力的基准，涵盖 11 个静态场景、5 类路线，以及 15 秒、30 秒和 60 秒三种目标缺席时长（每个系统共 165 种设置）。目标画面不出现在开场图像中，而是在共享的前缀阶段合成，并在相匹配的返回相机位姿下，与各系统自己第一次访问时的画面比较打分。在 10 个系统（共 1,650 个视频）上，Paintress 的 ROI-LPIPS 为 0.1220，MAE 为 0.0613，细节保持率为 52.12%（CWM 分别为 0.2731、0.1401 和 10.91%）；**Paintress 在 60 秒缺席时的差异（0.1630）低于 CWM、AgentGarten 和 Lyra 2.0 在 15 秒缺席时的差异**。",
+   "abstract_en": "Executable code can preserve a world's structural layout, yet video renderers frequently alter the appearance of previously visited places once they leave the camera view. We present Paintress, a code-conditioned world model that couples an executable geometric proxy with an independently parameterized 3D Gaussian appearance memory in a shared metric coordinate frame. While the proxy enforces structural and visibility constraints, 3D Gaussians capture the visual realization synthesized by emitted observations. To balance stable incremental fusion with consistent readout, Paintress separates writing from reading: newly emitted frames update a persistent raw Gaussian map under confidence-gated selection, whereas a cloned reader copy is globally refined against the observation archive and rendered with coverage masks to condition generation. We also introduce Expedition-33, a benchmark for generated-appearance retention across 11 static scenes, five route families, and 15, 30, and 60 s target absences (165 settings per system). Excluded from the opening image, targets are synthesized during a shared prefix and scored against each system's own first visit at matched return cameras. Across ten systems (1,650 videos), Paintress achieves 0.1220 ROI-LPIPS, 0.0613 MAE, and 52.12% detail retention (vs. 0.2731, 0.1401, and 10.91% for CWM), with lower discrepancy at 60 s (0.1630) than CWM, AgentGarten, and Lyra 2.0 achieve at 15 s.",
+   "batch": "2026-11-23",
+   "heat": {
+    "hf": 59,
+    "hn": 0
+   },
+   "boosted": "shown"
+  },
+  {
    "id": "2611.34457",
    "title": "ProxyGenBench: Benchmarking Proxy-Guided Video Generation",
    "title_zh": "ProxyGenBench：代理引导视频生成基准",
@@ -1025,14 +1050,6 @@
    "cat": "cs.CV",
    "summary_zh": "借助同一场景另一镜头，把物体插入当前镜头并保持跨镜头一致。",
    "direction": "B"
-  },
-  {
-   "id": "2611.28878",
-   "title": "Eidetic Code World Model",
-   "title_zh": "Eidetic 代码世界模型",
-   "cat": "cs.CV",
-   "summary_zh": "Paintress 用可执行几何代理加三维高斯外观记忆，使世界模型在重访场景时保持一致。",
-   "direction": "D"
   },
   {
    "id": "2611.28809",
