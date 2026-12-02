@@ -1,0 +1,37 @@
+name: Catalog harvest
+
+on:
+  schedule:
+    - cron: "30 4 * * 1-5"
+    - cron: "30 6 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Skip the completeness check (only after checking that the day really was small)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Harvest OAI-PMH into R2
+        working-directory: catalog
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: uv run --frozen arxiv-catalog harvest $FORCE
