@@ -10,4 +10,4 @@ Relevant when the research object is an LLM-based agent: a model acting over mul
 Not agent:
 - a single LLM call or prompting trick with no multi-step action; "agentic" used as a buzzword for a pipeline.
 - domain applications that wrap an agent around a task (science, medicine, finance…) without contributing to how agents work: marginal (≤0.44).
-- agent runtimes, sandboxes and serving efficiency: `ai-infra` (can be both). GUI perception and grounding models: `vlm` (can be both). Retrieval methods inside search agents: also `search-rec`.
+- agent runtimes, sandboxes and serving efficiency: `ai-infra` (can be both). GUI perception and grounding models: `vlm` (can be both). Search agents and deep research agents: also `search-rec`, judged there as core search work.

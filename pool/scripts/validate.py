@@ -38,6 +38,11 @@ def problems(inp: Path, out: Path) -> list[str]:
             s = v.get("score")
             if not isinstance(s, (int, float)) or not 0 <= s <= 1:
                 errs.append(f"{pid}/{t}: bad score {s!r}")
+            for k in ("tags", "suggest"):
+                if not isinstance(v.get(k, []), list) or not all(isinstance(x, str) for x in v.get(k, [])):
+                    errs.append(f"{pid}/{t}: {k} must be a list of strings")
+            if not isinstance(v.get("tags", []), list):
+                continue
             bad = [x for x in v.get("tags", []) if x not in VOCAB[t]]
             if bad:
                 errs.append(f"{pid}/{t}: tags not in vocabulary {bad}")
