@@ -3,14 +3,15 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated
 
-import duckdb
 import typer
 
 from . import config as cfg
 from . import harvest as harvest_mod
 from . import oai
+from .backfill import fill_content
 from .kaggle import import_snapshot
 from .merge import merge_month, pending_months
+from .read import connect
 from .store import Store, upload_tree
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -62,6 +63,9 @@ def harvest(
     if outcome.status == "incomplete":
         typer.echo("OAI looks incomplete for the latest datestamp; nothing written, retry later", err=True)
         raise typer.Exit(3)
+    if outcome.invalid:
+        typer.echo("some records failed validation and were not written (see invalid)", err=True)
+        raise typer.Exit(2)
 
 
 @app.command()
@@ -91,12 +95,17 @@ def upload(
         typer.echo(f"uploaded {name} ({size} bytes)")
 
 
+@app.command("fill-content")
+def fill_content_command(
+    root: Root = None,
+    dry_run: Annotated[bool, typer.Option(help="Report what would change, write nothing")] = False,
+) -> None:
+    _print(fill_content(Store.open(root), dry_run=dry_run))
+
+
 @app.command()
 def sql(query: str, root: Root = None) -> None:
-    store = Store.open(root)
-    con = duckdb.connect()
-    con.register("catalog", store.dataset())
-    con.sql(query).show(max_rows=200, max_width=200)
+    connect(Store.open(root)).sql(query).show(max_rows=200, max_width=200)
 
 
 @app.command()
