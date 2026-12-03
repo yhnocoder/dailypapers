@@ -82,3 +82,15 @@ def test_force_skips_the_completeness_check(imported, cfg, entries):
     state["v1_counts"] = {"2026-11-03": 900, "2026-11-10": 950, "2026-11-17": 1000}
     imported.write_state(state)
     assert harvest.run(entries, imported, cfg, TODAY, force=True).status == "ok"
+
+
+def test_record_without_title_is_reported_not_written(imported, cfg, pages):
+    page = pages[1].replace(b"<title>", b"<title>  ", 1)
+    start, end = page.index(b"<title>"), page.index(b"</title>")
+    page = page[: start + len(b"<title>")] + page[end:]
+    entries = [e for p in (pages[0], page) for e in oai.parse_page(p)[0]]
+    outcome = harvest.run(entries, imported, cfg, TODAY)
+    assert list(outcome.invalid) == ["2611.37961v1"]
+    assert "title" in outcome.invalid["2611.37961v1"]
+    keys = {(r["id"], r["version"]) for r in imported.read("daily/2026-12-02.parquet").to_pylist()}
+    assert ("2611.37961", 1) not in keys and ("2611.00166", 3) in keys

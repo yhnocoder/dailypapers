@@ -15,7 +15,8 @@ def test_import_filters_by_year_and_category_and_splits_by_month(store, cfg):
     rows = store.read("2026-11.parquet").to_pylist()
     assert rows[0]["id"] == "2611.00166" and rows[0]["version"] == 2 and rows[0]["title"]
     v1 = store.read("2026-10.parquet").to_pylist()[0]
-    assert v1["title"] is None and v1["announced"] is None and v1["source"] == "kaggle:2026-11-28"
+    assert v1["title"] == rows[0]["title"] and v1["content_version"] == 2
+    assert v1["announced"] is None and v1["source"] == "kaggle:2026-11-28"
     state = store.read_state()
     assert state["kaggle_snapshot"] == "2026-11-28"
     assert state["oai_last_datestamp"] == "2026-10-30"
