@@ -24,7 +24,7 @@ arXiv 元数据库：2026 年以来目标分类里每篇论文的每个版本一
 
 ## 运行
 
-- `.github/workflows/catalog-harvest.yml`：周一到周五 04:30、06:30 UTC。
+- `.github/workflows/catalog-harvest.yml`：周一到周五 04:30 UTC。
 - `.github/workflows/catalog-merge.yml`：每月 1 号 09:00 UTC。
 - Kaggle 历史导入：会话里跑 `import-kaggle` 生成文件，提交到一个临时分支，在本机用读写 R2 凭据跑 `upload` 传到 R2。
 - 测试：`uv run pytest`，只用 `tests/fixtures/` 里存下的真实 OAI 响应和 Kaggle 样例，不连网。
