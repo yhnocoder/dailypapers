@@ -65,6 +65,9 @@ class Store:
     def read(self, name: str, columns: list[str] | None = None) -> pa.Table:
         return pq.read_table(self.path(name), filesystem=self.fs, columns=columns, schema=SCHEMA)
 
+    def read_raw(self, name: str) -> pa.Table:
+        return pq.read_table(self.path(name), filesystem=self.fs)
+
     def read_dailies(self, columns: list[str] | None = None) -> pa.Table:
         tables = [self.read(name, columns) for name in self.dailies()]
         if not tables:
@@ -77,6 +80,10 @@ class Store:
             Path(self.path(name)).parent.mkdir(parents=True, exist_ok=True)
 
     def write(self, name: str, table: pa.Table) -> None:
+        table = table.select(SCHEMA.names)
+        empty = [f.name for f in SCHEMA if not f.nullable and table.column(f.name).null_count]
+        if empty:
+            raise SystemExit(f"{name}: required columns have nulls: {empty}")
         self._ensure_parent(name)
         pq.write_table(table.cast(SCHEMA), self.path(name), filesystem=self.fs, compression="zstd")
 

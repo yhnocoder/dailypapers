@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 import pyarrow as pa
+from pydantic import ValidationError
 
 from .config import Config
 from .oai import Entry
@@ -23,6 +24,7 @@ class Outcome:
     records: list[Record] = field(default_factory=list)
     expected: float | None = None
     file: str | None = None
+    invalid: dict[str, str] = field(default_factory=dict)
 
     def summary(self) -> dict:
         return {
@@ -33,6 +35,7 @@ class Outcome:
             "records": len(self.records),
             "papers_new": sum(r.version == 1 for r in self.records),
             "file": self.file,
+            "invalid": self.invalid,
         }
 
 
@@ -58,8 +61,15 @@ def plan(entries: Iterable[Entry], existing: set[tuple[str, int]], config: Confi
             key = (entry.id, version.number)
             if key in existing or key in added:
                 continue
+            try:
+                record = entry.record(version)
+            except ValidationError as error:
+                outcome.invalid[f"{entry.id}v{version.number}"] = "; ".join(
+                    f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()
+                )
+                continue
             added.add(key)
-            outcome.records.append(entry.record(version))
+            outcome.records.append(record)
     return outcome
 
 

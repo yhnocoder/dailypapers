@@ -50,8 +50,9 @@ class Entry:
             submitted=version.submitted,
             announced=self.datestamp if latest else None,
             size=version.size,
+            content_version=self.latest.number,
             source=f"oai:{self.datestamp.isoformat()}",
-            **(self.content if latest else {}),
+            **self.content,
         )
 
 

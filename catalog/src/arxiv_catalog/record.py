@@ -13,11 +13,12 @@ SCHEMA = pa.schema(
         ("submitted", pa.timestamp("s", tz="UTC")),
         ("announced", pa.date32()),
         ("size", pa.int32()),
-        ("title", pa.string()),
-        ("authors", pa.string()),
-        ("abstract", pa.string()),
+        pa.field("content_version", pa.int32(), nullable=False),
+        pa.field("title", pa.string(), nullable=False),
+        pa.field("authors", pa.string(), nullable=False),
+        pa.field("abstract", pa.string(), nullable=False),
         ("comments", pa.string()),
-        ("cats", pa.list_(pa.string())),
+        pa.field("cats", pa.list_(pa.string()), nullable=False),
         ("license", pa.string()),
         ("journal_ref", pa.string()),
         ("doi", pa.string()),
@@ -47,11 +48,12 @@ class Record(BaseModel):
     submitted: datetime
     announced: date | None = None
     size: int | None = None
-    title: str | None = None
-    authors: str | None = None
-    abstract: str | None = None
+    content_version: int
+    title: str
+    authors: str
+    abstract: str
     comments: str | None = None
-    cats: list[str] | None = None
+    cats: list[str]
     license: str | None = None
     journal_ref: str | None = None
     doi: str | None = None
@@ -64,11 +66,25 @@ class Record(BaseModel):
             raise ValueError("submitted must be timezone-aware")
         return value.astimezone(UTC)
 
-    @field_validator("version")
+    @field_validator("version", "content_version")
     @classmethod
     def positive(cls, value: int) -> int:
         if value < 1:
             raise ValueError("version must be >= 1")
+        return value
+
+    @field_validator("title", "authors", "abstract")
+    @classmethod
+    def not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be empty")
+        return value
+
+    @field_validator("cats")
+    @classmethod
+    def has_category(cls, value: list[str]) -> list[str]:
+        if not value:
+            raise ValueError("must list at least one category")
         return value
 
     @property

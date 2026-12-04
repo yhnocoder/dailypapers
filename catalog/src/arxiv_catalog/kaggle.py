@@ -54,7 +54,12 @@ def to_records(item: dict, snapshot: date, targets: frozenset[str]) -> list[Reco
     source = f"kaggle:{snapshot.isoformat()}"
     return [
         Record(
-            id=item["id"], version=number, submitted=submitted, source=source, **(content if number == latest else {})
+            id=item["id"],
+            version=number,
+            submitted=submitted,
+            content_version=latest,
+            source=source,
+            **content,
         )
         for number, submitted in versions
     ]
