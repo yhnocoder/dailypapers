@@ -1,0 +1,66 @@
+{
+ "id": "2606.04302",
+ "title_zh": "把 RoPE 旋转移到注意力 kernel 里做，同一份文档 KV 可以放在任意位置复用",
+ "analysis": [
+  "RAG 里同一篇热门文档会出现在不同请求的不同位置，但 [[rope]] 在写入 [[kv-cache]] 之前就把绝对位置转进了 K，位置一变缓存就对不上。[[prefix-caching]] 只能复用完全相同的前缀；[[block-attention]] 这类做法让每篇文档单独编码，复用时再把 K 旋转到新位置，可同一批里两个请求把同一篇文档放在不同位置时，原地旋转会互相覆盖，只能各复制一份再转。论文的答案是 ==LazyAttention==：缓存里每篇文档的位置都从 0 开始，旋转推迟到注意力 kernel 里临时做，**显存里每篇文档只存一份 KV**。",
+  "这样做成立，是因为 RoPE 下 q 和 k 的内积只取决于两者的位置差，只需在 kernel 里按文档偏移量补一次相对旋转，结果与先复制再旋转在数学上相同。难点在开销：prefill 的 Q 块长 128、K 块长 16，旋转 K 更便宜，额外计算约 0.59%；decode 时 Q 只有一个 token，只在跨入另一篇文档时旋转 q，cos/sin 现算，不增加显存读取。两个 kernel 用 Triton 写进 vLLM，实测 decode 每个 token 多 0.13%。",
+  "端到端实验在一张 H100 上用 Tulu3-Block-FT 8B（为 Block-Attention 微调过的 Llama-3.1-8B），每个请求带 5 篇预先算好 KV 的文档。文档热度服从 [[zipf-distribution]]（α=2.1，少数文档被反复引用）时，摘要称[[ttft]]比在 vLLM 里重实现的 Block-Attention 低 1.37 倍、吞吐高 1.40 倍。附录里显存更紧的设置（16 篇 8K token 文档、KV 池 10 GB）差距更大：首 token 延迟从 15.8 s 降到 7.2 s，吞吐从 0.42 升到 0.80 req/s。四个 QA 数据集的平均[[exact-match]]是 69.2，Block-Attention（vLLM）是 69.3，因为两者算的是同一个注意力。",
+  "1.37 倍和 1.40 倍只出现在摘要和引言，正文没有对应的表格或请求速率，Figure 4 的曲线只能看出趋势。命中率表是 trace 驱动的模拟，显存不受限时只领先 Block-Attention 约 2 个点。**质量上限由 Block-Attention 决定**：文档分开编码，平均 EM 比全注意力低 2.6 个点，且需要专门微调的模型；Qwen3-8B 上只报了延迟。附录 Table 3、4、8 中标签不同的三组实验给出完全相同的 1196.8 / 274.8 / 191.7 ms，我怀疑有表格复用。对已在用分块编码复用文档 KV 的服务，这个开源 kernel 可以直接替掉复制旋转那一步，显存紧、热门文档集中时收益最大；它不解决分块编码本身的质量损失。"
+ ],
+ "abstract_zh": "键值（KV）缓存通过复用已生成 token 的历史计算来加速大语言模型（LLM）推理。在检索增强生成（RAG）和上下文学习（ICL）等长上下文应用中，它的作用更加重要。然而，传统 KV 缓存把位置信息直接嵌入缓存，限制了它的可复用性。现有方案要么只能复用前缀，要么需要代价高昂的显存物化来重新编码位置。我们提出 ==LazyAttention==，这是一种新的注意力机制，它把==延迟位置编码==做进 kernel，实现零拷贝、与位置无关的 KV 复用。通过在注意力 kernel 内即时调整位置编码，LazyAttention 消除了物化瓶颈，让同一份物理 KV 副本可以在任意位置服务多个逻辑请求。借助分别为 prefill 和 decode 定制的注意力 kernel，我们的系统取得了明显的效率提升：在偏斜的文档分布下，**与当前最好的 Block-Attention 相比，首 token 延迟（TTFT）降低 1.37 倍，推理吞吐提高 1.40 倍**，同时保持相当的输出质量。",
+ "affiliation": "伊利诺伊大学厄巴纳-香槟分校；Nexla；Amazon；Google",
+ "code": "https://github.com/illinoisdata/lazy-attention",
+ "star_reasons": [
+  "把文档 KV 复用里的位置重编码从复制后旋转改成在注意力 kernel 内做相对旋转，同一份 KV 可被同批多个请求放在不同位置使用。",
+  "给出了 prefill 和 decode 两个 kernel 的开销分析与实测，decode 每 token 只多 0.13%，并在 vLLM 上对 Block-Attention、CacheBlend 等基线测了延迟和吞吐。",
+  "代码开源，对已在用分块编码复用文档 KV 的 RAG 服务可以直接替换。"
+ ],
+ "glossary_new": [
+  {
+   "id": "block-attention",
+   "term": "Block-Attention",
+   "en": "Block-Attention",
+   "def": "一种为 RAG 设计的注意力方式：每篇检索文档各自独立编码成 KV，复用时把 K 重新旋转到新位置再拼接，只有最后的问题部分看全部文档。模型需要经过相应微调才能在这种分块编码下保持质量。"
+  },
+  {
+   "id": "zipf-distribution",
+   "term": "Zipf 分布",
+   "en": "Zipf distribution",
+   "def": "排第 i 名的对象出现概率与 i 的 −α 次方成正比的长尾分布，α 越大，少数热门对象占的比例越高。常用来模拟缓存里文档或请求的热度。"
+  }
+ ],
+ "figures": [
+  {
+   "src": "https://arxiv.org/html/2606.04302v1",
+   "svg_id": "S1.F1.sf2.pic1",
+   "ref": "Figure 1(b)",
+   "caption_zh": "==LazyAttention== 的做法：Q、K、V 算完后不加位置直接存进缓存（黄框），位置编码（蓝框）推迟到融合注意力 kernel 内部才加。常规做法是先加位置再存，所以缓存和位置绑死。",
+   "after": 1
+  },
+  {
+   "src": "https://arxiv.org/html/2606.04302v1",
+   "svg_id": "S4.F4.pic1",
+   "ref": "Figure 4",
+   "caption_zh": "首 token 延迟随请求速率的变化。左边文档均匀抽样、很少重复，LazyAttention 与 Block-Attn（vLLM）基本重合；右边文档热度偏斜时，**LazyAttention 的曲线更晚上翘**，能承受更高的请求速率。",
+   "after": 3
+  },
+  {
+   "src": "https://arxiv.org/html/2606.04302v1",
+   "svg_id": "S4.F5.sf1.pic1",
+   "ref": "Figure 5(a)",
+   "caption_zh": "一个带 5 篇 4K 文档的请求逐阶段耗时：热门文档的处理时间几乎降到 0，问题部分的 prefill 与基线相当，decode 每步只多 0.13%。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.04302v1",
+   "svg_id": "S3.F3.sf3.pic1",
+   "ref": "Figure 3(c)",
+   "caption_zh": "decode kernel：只有一个 query token，在内层循环里遇到另一篇文档时才按相对偏移旋转 q，KV 原样读取。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.04302v1",
+   "svg_id": "S3.F3.sf2.pic1",
+   "ref": "Figure 3(b)",
+   "caption_zh": "prefill kernel：Q 块长、K 块短，所以在 kernel 内对 K 做一次相对旋转，cos/sin 从查表读入，K 的两半维度分开处理。"
+  }
+ ]
+}

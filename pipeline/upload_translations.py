@@ -1,14 +1,14 @@
 """Upload tongtu output for the starred papers to Cloudflare R2 (via the dailypapers-upload Worker).
 
-Usage: python3 pipeline/upload_translations.py topics/search-rec.json WORK <arxiv_id> [<arxiv_id> ...]
+Usage: python3 pipeline/upload_translations.py topics/_daily.json data/daily/<batch> <arxiv_id> [<arxiv_id> ...]
 
 For each paper it finds tongtu's work directory (`tongtu status <id> --json`), uploads
   papers/<idv>/<idv>.zh.pdf   and   papers/<idv>/<idv>_out.zip  (the whole out/ folder)
-and records the public-facing (Access-protected) URLs in WORK/translations.json, which
-pipeline/assemble.py reads. Papers whose translation failed are recorded with an "error".
+and records the public-facing (Access-protected) URLs in <dir>/translations.json, which
+`daily assemble` reads. Papers whose translation failed are recorded with an "error".
 
 It also prints what each translation cost (tokens and USD, summed over tongtu's stage manifests,
-so a failed paper counts too) and saves it as WORK/tongtu_usage.json for the run's report.
+so a failed paper counts too) and saves it as <dir>/tongtu_usage.json for the run's report.
 
 The upload token is never stored here: the session's network proxy injects it into the
 Authorization header for the upload host. Outside a session, set DAILYPAPERS_UPLOAD_TOKEN.

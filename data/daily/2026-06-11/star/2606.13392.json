@@ -1,0 +1,55 @@
+{
+ "id": "2606.13392",
+ "title_zh": "MiniMax 在 GQA 上加块稀疏选择，109B 模型效果不降，1M 上下文注意力快 14 倍",
+ "analysis": [
+  "百万 token 的上下文里，softmax 注意力让每个 token 和前面所有 token 都算一遍，计算量随长度平方增长。对 softmax 注意力做稀疏化的代表是 DeepSeek 的 DSA，但它建在 MLA 上、按单个 token 选位置，而多数开源模型用的是 [[gqa|GQA]]。MiniMax 的答案是 ==MSA==：在 GQA 层上加一个轻量的索引分支，每个 KV 组各自挑出 16 个、每块 128 个 token 的 KV 块，主分支只在这 2,048 个 token 上做精确的 softmax 注意力。**在 109B 参数的 MoE 上，MSA 的评测和全注意力基本持平，1M 上下文下注意力层的 prefill 快 14.2 倍、decode 快 7.6 倍。**",
+  "索引分支只多两个投影矩阵：每个 GQA 组一个索引 query 头，所有组共用一个索引 key 头。它给每个 token 打分，取块内最高分作块分，选出前 16 块，当前 token 所在的块总被选上。top-k 不可导，所以论文用 ==KL 对齐损失== 训练索引分支，让它在选中 token 上的分布贴近主分支同组各头注意力的平均。另有两个做法：索引分支的输入做 stop-gradient，KL 只更新那两个矩阵；训练开头 40B token 主分支跑全注意力，只训练索引分支。附录在 10B 试验模型上说明了前者的必要：KL 梯度回流主干时，系数大的几百步内 loss 发散，系数小的也会让短上下文 benchmark 慢慢退化。",
+  "主实验是两个 109B MoE（每 token 激活 6B，原生多模态），和同为 3T token 预算的全注意力模型对照。==MSA-PT== 从头稀疏训练；==MSA-CPT== 从训练了 2.6T token 的 GQA 检查点换成 MSA 再续训 400B。三者 MMLU 是 67.0、67.2、66.8，GSM8K 是 76.2、77.7、73.7，差异有正有负，不集中在某类能力。MSA-CPT 再做约 140B token 长文本训练后，128K 长度的 [[ruler-benchmark|RULER]] 总分 72.12 对全注意力的 72.00，长文本综合评测 HELMET 45.93 对 46.53，其中 RAG 与重排子项低 2.1 分。",
+  "加速靠 kernel。按 query 在外层循环时，各 query 选的块不同，没法拼成大矩阵乘；MSA 改为按 KV 块在外层循环，收集选了这个块的所有 query 一起算，K/V 只读一次，[[arithmetic-intensity|算术强度]]从组内头数 16 提到约 85。几乎所有 query 都会选中的开头块（[[attention-sink]]）由调度 kernel 拆给多个线程块。1M 上下文下每 token 的注意力计算量降为 GQA 的 1/28.4，实测加速低于这个数，因为选块和收集 query 有开销。我按论文的 FLOPs 公式反推，28.4 倍对应索引维度 128（论文没写），此时 **MSA 剩余计算里约 89% 来自索引分支，它仍随长度平方增长**，只是常数小 32 倍，所以长度再增加，加速比上限是 32 倍。",
+  "对照只有全注意力，没有在同一模型上和 NSA、MoBA、DSA 比，唯一的稀疏基线是 10B 试验模型上同预算的滑窗注意力，且只比了困惑度。速度在 1M 上测，质量最长只测到 128K，且只有 MSA-CPT 一组。每组只跑一次：MSA-PT 在 VisualWebBench 上比全注意力高 12.8 分，我怀疑基座阶段的评测波动大，换注意力不太可能带来这么大的提升，所以「持平」可信，「从头稀疏训练更强」还不能下结论。14.2 倍是注意力层延迟，不是端到端吞吐，GQA 一侧用的 kernel 也没说明；decode 时 [[kv-cache]] 仍全量保存，显存没省。附录里去掉强制选中的开头块和局部窗口后，32K 的 RULER 从 65.8 降到 61.5，作者称为相当，最终设计仍去掉了。",
+  "对手上有 GQA 检查点的团队，这是一条能照做的改造路线：加两个投影矩阵，预热 40B token，再续训几百 B token。推理 kernel 已开源，按 KV 块外层循环的写法也适用于其他块稀疏注意力。做超长上下文推理的人要把索引分支算进成本，1M 以上它是主要开销。"
+ ],
+ "abstract_zh": "超长上下文能力正成为前沿 LLM 不可或缺的能力：Agent 工作流、仓库级代码推理和持久记忆都要求模型同时关注数十万到数百万个 token，而 softmax 注意力的平方复杂度让这在部署规模下难以承受。我们提出 ==MiniMax Sparse Attention（MSA）==，一种建立在分组查询注意力（GQA）之上的块稀疏注意力。一个轻量的 ==Index Branch== 为 key-value 块打分，并为每个 GQA 组独立选出 Top-k 子集，在保持高效块级执行的同时实现按组的稀疏检索；随后 Main Branch 只在选中的块上做精确的块稀疏注意力。MSA 以简洁和可扩展为设计原则，刻意做得精简，因此可以直接在多种 GPU 上高效部署。为了把稀疏性转化为实际加速，我们为 MSA 协同设计了 GPU 执行路径，使用免指数运算的 Top-k 选择和 ==KV-outer 稀疏注意力==，提高块粒度访问下的 tensor core 利用率。在一个原生多模态训练的 109B 参数模型上，**MSA 与 GQA 表现相当，同时在 1M 上下文下把每 token 的注意力计算量降低 28.4 倍**。配合我们协同设计的 kernel，**MSA 在 H800 上实现了 14.2 倍的 prefill 和 7.6 倍的 decoding 实际加速**。我们的推理 kernel 已在 https://github.com/MiniMax-AI/MSA 公开。一个由 MSA 驱动的生产级原生多模态模型已在 https://huggingface.co/MiniMaxAI/MiniMax-M3 公开发布。",
+ "affiliation": "MiniMax；北京大学；NVIDIA；浙江大学；华中科技大学；南京大学；杭州电子科技大学",
+ "code": "https://github.com/MiniMax-AI/MSA",
+ "star_reasons": [
+  "核心架构问题上的大规模证据：在 109B 参数（激活 6B）的 MoE 上，从头稀疏训练和从 GQA 检查点续训两条路线，都与同 3T token 预算的全注意力模型对照，覆盖 30 多项文本、多模态和长文本评测，128K 的 RULER 总分 72.12 对 72.00。",
+  "开放产物：推理 kernel 在 GitHub 开源，基于 MSA 的生产级模型 MiniMax-M3 权重已在 Hugging Face 发布。",
+  "配方可复用：只给 GQA 加两个投影矩阵，KL 对齐、stop-gradient 和全注意力预热三个训练做法各有附录消融，并给出从现有 GQA 检查点续训 400B token 完成转换的实测路线。"
+ ],
+ "figures": [
+  {
+   "src": "https://arxiv.org/html/2606.13392v1/figures/msa_arch.png",
+   "ref": "Figure 1",
+   "caption_zh": "左边是索引分支：每个 GQA 组一个索引 query 头，对整段上下文按块取最高分，选出 k 个块，当前 token 所在的块总被选中。右边是主分支，只在选中块里做 softmax 注意力。训练时 ==KL 对齐损失== 让索引分布贴近主分支的组内平均分布，梯度不回流主干。",
+   "after": 2
+  },
+  {
+   "src": "https://arxiv.org/html/2606.13392v1/efficiency_gqa_vs_msa.svg",
+   "ref": "Figure 4",
+   "caption_zh": "左：理论上每 token 的注意力计算量，1M 长度时 MSA 降到 GQA 的 1/28.4。中、右：实测的注意力层延迟，1M 长度时 prefill 快 14.2 倍、decode 快 7.6 倍，**加速比随长度增加而变大**。",
+   "after": 4
+  },
+  {
+   "src": "https://arxiv.org/html/2606.13392v1/training_selection_recall_cpt_sparse.svg",
+   "ref": "Figure 3(b)",
+   "caption_zh": "MSA-CPT 续训期间，索引分支选中的块与主分支真正注意力最高的块重合的比例（块召回），以及选中块占到的注意力权重比例（分数召回）。分数召回高于块召回，说明漏掉的多是权重小的块。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.13392v1/training_lm_loss_fromscratch_vs_full.svg",
+   "ref": "Figure 2(a)",
+   "caption_zh": "从头稀疏训练的 MSA-PT 与全注意力在 3T token 上的语言模型 loss 曲线，放大的小图是最后 50B token，两条线几乎重合。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.13392v1/figures/vis_analysis_3.png",
+   "ref": "Figure 5(b)",
+   "caption_zh": "第 18 层四个 GQA 组的选块概率。四组都选对角线上的局部块和最左列的开头块，但远处选的竖条各不相同，说明每组独立选块确实选出了不同的内容。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.13392v1/figures/abaltion_swa_ppl.png",
+   "ref": "Figure 14",
+   "caption_zh": "10B 试验模型上，MSA 与同样只看 2,048 个 token 的滑窗注意力（开头块加局部窗口）在几个 Agent 任务上的困惑度对比，整个训练过程中滑窗一侧都更高。"
+  }
+ ],
+ "glossary_new": []
+}

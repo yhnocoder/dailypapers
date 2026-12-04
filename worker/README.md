@@ -63,7 +63,7 @@ tongtu 生成的中文 PDF 和 out 目录不放进 git，存在 Cloudflare R2，
    把上一步生成的随机串粘贴进去，同时自己保存一份。**不要**提交到仓库，也不要发在对话里。
 
 5. 把两个 `*.workers.dev` 地址告诉 Claude（不要发 token）。Claude 会：
-   - 把地址写进 `topics/search-rec.json` 的 `translations.upload_base` / `files_base`；
+   - 把地址写进 `topics/_daily.json` 的 `translations.upload_base` / `files_base`；
    - 申请把上传地址加入会话环境的网络白名单，并弹出安全表单，你在表单里粘贴 token。之后代理会在请求上传地址时自动带上这个 token。
 
 ## 自检

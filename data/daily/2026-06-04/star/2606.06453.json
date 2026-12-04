@@ -1,0 +1,79 @@
+{
+ "id": "2606.06453",
+ "title_zh": "Vortex 用几行 Python 就能实现稀疏注意力，并在 SGLang 里测出端到端吞吐",
+ "analysis": [
+  "长链推理一次要生成上万 token，解码时每一步都要把整份[[kv-cache|KV 缓存]]读一遍，稀疏注意力只读其中一部分来省带宽。难处在落地：服务系统用[[paged-attention]]存放 KV，一条序列的 KV 分散在不连续的页里，PyTorch 按连续张量的写法用不上。例如在 SGLang 里实现 Double Sparse 大约要 2,000 行代码，大半是在分页张量上重写矩阵乘和 Top-K；Quest 的原版实现和服务栈不兼容，比 SGLang 全注意力慢 44.4 倍，在 AMC23 上评测一次 Llama 3.1-8B 要近两小时。很多稀疏注意力论文因此只报 kernel 时间。CMU 等提出的 ==Vortex== 让人用几行 Python 写出算法，由系统处理分页布局和 kernel，并直接跑在 SGLang 里。",
+  "写法上，一个算法拆成两个函数。forward_cache 在 KV 写入时计算与 query 无关的块摘要，例如[[block-topk-attention|块 top-k 注意力]]取每块 key 的均值；forward_indexer 在每个解码步用当前 query 给各块打分、选出 top-k 块，再只对这些块做注意力。块 top-k 整个只有 5 行，Quest、H2O、Double Sparse 也都由矩阵乘、归约、Top-K 等通用算子拼成。程序员按 batch 为 1、张量连续来写，底层的 ==vTensor== 给每个张量附上分页布局信息，把算子按序列逐条执行，再做[[kernel-fusion]]。选出的块交给现成的 FlashInfer 和 TensorRT-LLM 注意力后端；[[mla|MLA]] 的厂商 kernel 只支持 32 或 64 的块大小，作者另写了支持到 16 的 cuda_mla。选块中最慢的 Top-K 用[[radix-top-k|radix top-k]] 的有损变体加速：高分候选够了就提前停，余下名额随机抽。",
+  "服务吞吐是主要证据。Qwen3 0.6B 到 8B 在单张 H200 上对比 SGLang v0.5.9 的全注意力，输入最多 4K、输出最多 16K token：允许精度掉 5 个点时，块 top-k 在 AIME24 上最多快 3.60 倍，Quest 最多 2.98 倍；容忍度收到 1 个点，块 top-k 在 AIME24 上仍有 2.42 到 3.60 倍。附录的 kernel 剖析说明额外开销很小：Qwen3-8B、batch 16、32K 上下文时，稀疏注意力 kernel 用 0.025 毫秒，稠密的要 0.760 毫秒，选块相关的 kernel 只占几微秒。**加速随模型变大明显缩小**：229B 的 MiniMax-M2.7 在 4 张 B200 上张量并行，AIME26 生成 32K token，全注意力的 mean@16（16 次采样的平均正确率）是 0.83、每秒 3,341 token，块 top-k 是 0.84、快 1.23 倍，收紧预算最多 1.37 倍。作者的解释是这个规模下解码时间更多花在读权重和多卡通信上，读 KV 的占比变小了。",
+  "标题里的 AI Agent 指让 agent 用它做研究。作者让 Claude Code（Opus 4.7、Sonnet 4.6）和 Codex（GPT-5.5）各自一次性写 20 个新算法，全部不经人工修改就能编译运行，在 Qwen3-1.7B 上有一批保持全注意力精度、吞吐高 2 到 3.1 倍。再让 Claude Code 自主迭代 18 小时，最好的版本在 AIME24 上每秒 11,894 token，比全注意力的 3,437 快 3.46 倍，mean@16 为 38.96% 对 38.54%。不过论文承认最后收敛到的仍是块 top-k，提升来自调块大小、选块策略和跳过哪些层。Vortex 也能当分析工具：把 Qwen3 的 query-key 通道分 8 组屏蔽，只有两组决定选块，屏蔽这两组后各方法在 [[ruler-benchmark|RULER]] 上接近随机。",
+  "保留意见集中在几个大倍数上。摘要里 GLM-4.7-Flash 的 4.7 倍，基线是退回 Triton 实现的 MLA 全注意力，只有每秒 1,031 token，原因是厂商 kernel 不支持这个模型的头尺寸，而稀疏版本跑在作者优化过的 cuda_mla 上，**倍数里混进了 kernel 实现的差别**。agent 循环允许改 KV 缓存的数据类型，给 agent 的配置模板默认就是 fp8；我怀疑 3.46 倍里有一部分来自 fp8 KV 而不是稀疏本身，论文没有拆开，而且这组只在一个模型、一个基准上跑过。用户延迟降 11.7 倍是合成 16K 提示、[[pd-disaggregation]]部署、每秒 8 个请求下的 [[tpot|P95 TPOT]]。系统目前只加速解码，不支持 prefill 和训练。",
+  "对在 SGLang 上做长生成推理服务的人，代码已开源，想试某种动态稀疏注意力可以先用它写出来，直接量端到端吞吐和精度，不必先写一套分页 kernel；论文扫参后给的默认值是块大小 16、选约 125 块。对做稀疏注意力算法的人，这篇的对照说明了只报 kernel 时间不够：同一个 Quest，原版实现比全注意力慢 44.4 倍，接进服务栈后比全注意力快近 3 倍。"
+ ],
+ "abstract_zh": "随着生成长度不断增长，稀疏注意力在大语言模型（LLM）推理服务中越来越重要。然而，大规模部署和评估新的稀疏注意力算法仍然需要大量工程投入，拖慢了人类研究者和 AI agent 探索稀疏注意力设计的速度。为此，我们提出 ==Vortex==：它把一个嵌入 Python 的前端语言（建立在==以页为中心的张量抽象==之上，可以表达各种稀疏注意力算法）与一个和现代 LLM 推理服务栈紧密集成的高效后端结合起来。Vortex 支持稀疏注意力算法的快速原型开发、部署和评估，把算法的理论效率收益切实转化为实际的吞吐提升，从而大大加快稀疏注意力算法的设计与迭代。首先，AI agent 用 Vortex 自动生成并改进了多种算法，**最好的一个在保持精度的同时，吞吐最高达到全注意力的 3.46 倍**。其次，Vortex 把稀疏注意力扩展到原本难以做实验的新架构和超大模型上：在 NVIDIA B200 GPU 上，**基于 MLA 的 GLM-4.7-Flash 吞吐最高提升 4.7 倍，229B 参数的 MiniMax-M2.7 提升 1.37 倍**。",
+ "affiliation": "卡内基梅隆大学；莱斯大学；新加坡国立大学",
+ "code": "https://github.com/Infini-AI-Lab/vortex_torch",
+ "star_reasons": [
+  "把动态稀疏注意力直接接进 SGLang，在真实 GPU 上给出端到端吞吐，而不只是 kernel 时间",
+  "从 0.6B 到 229B 都测了吞吐和精度的折中，并如实给出大模型上加速缩小到 1.23–1.37 倍",
+  "代码开源，几行 Python 就能写出并部署一种新的稀疏注意力，适合做算法迭代和 agent 自动搜索"
+ ],
+ "glossary_new": [
+  {
+   "id": "paged-attention",
+   "term": "PagedAttention（分页 KV）",
+   "en": "PagedAttention",
+   "def": "vLLM 提出的 KV 缓存管理方式：把 KV 切成固定大小的页，按需分配，用页表记录每条序列用了哪些页。它减少了显存碎片，代价是一条序列的 KV 在物理上不连续，算子要通过页表间接寻址。"
+  },
+  {
+   "id": "block-topk-attention",
+   "term": "块 top-k 注意力",
+   "en": "block top-k attention",
+   "def": "一种动态稀疏注意力：把 KV 按固定长度切块，每块算一个摘要（如 key 的均值），解码时用当前 query 给各块打分，只对得分最高的 k 块做注意力。"
+  },
+  {
+   "id": "radix-top-k",
+   "term": "radix top-k",
+   "en": "radix-based top-k selection",
+   "def": "在 GPU 上选出最大 k 个数的常用算法：按数值的二进制位逐轮分桶，每轮只保留包含第 k 大值的那个桶继续细分。很多大值落进同一个桶时要细分很多轮，耗时不稳定。"
+  }
+ ],
+ "figures": [
+  {
+   "src": "https://arxiv.org/html/2606.06453v1/abs/workflow.png",
+   "ref": "Figure 1",
+   "caption_zh": "Vortex 的工作流：研究者或 AI agent 用 ==vFlow== 写稀疏注意力算法，解释器把它翻译成 vTensor 算子，再交给集成在推理服务系统里的后端执行，拿到吞吐和精度反馈后继续迭代。",
+   "after": 2
+  },
+  {
+   "src": "https://arxiv.org/html/2606.06453v1/Qwen3-8B_aime24_pareto.svg",
+   "ref": "Figure 14",
+   "caption_zh": "Qwen3-8B 在 AIME24 上的吞吐与精度折中，选中块数从 32 扫到 256；星号是全注意力。块 top-k 和 Quest 的曲线在保持接近全注意力精度的同时，吞吐明显更高。",
+   "after": 3
+  },
+  {
+   "src": "https://arxiv.org/html/2606.06453v1/qwen17b_aime_combined.svg",
+   "ref": "Figure 1",
+   "caption_zh": "agent 生成的算法在 Qwen3-1.7B、AIME24 上的表现：每个点是 agent 写出或改进的一个算法，最好的一个吞吐是全注意力的 **3.46 倍**，精度持平。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.06453v1/minimax_mean.svg",
+   "ref": "Figure 15",
+   "caption_zh": "229B 的 MiniMax-M2.7 在 4 张 B200 上的结果：块 top-k 的 mean@16 略高于全注意力，但吞吐只快 1.23–1.37 倍，比小模型上的加速小得多。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.06453v1/glm_mla_mean.svg",
+   "ref": "Figure 12",
+   "caption_zh": "MLA 模型 GLM-4.7-Flash 上三种稀疏方案：同时用压缩内容和 RoPE 分量给块打分的方案（rope-aware）接近全注意力精度；只用压缩内容打分的方案 mean@16 掉到 0.60–0.63。注意这里全注意力基线跑在较慢的 Triton kernel 上。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.06453v1/channel_loo_4b.svg",
+   "ref": "Figure 13",
+   "caption_zh": "Qwen3-4B 上逐组屏蔽 query-key 通道后的 RULER 精度：8 组里单独屏蔽任何一组影响都不大，起决定作用的只有 g3 和 g7 两组。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.06453v1/profile_statistics.svg",
+   "ref": "Figure 17",
+   "caption_zh": "各尺寸 Qwen3 在不同 batch 和上下文长度下一次解码的 kernel 耗时拆分：上下文越长，稀疏注意力相对稠密注意力的优势越大，选块和缓存 kernel 只占几微秒。"
+  }
+ ]
+}

@@ -1,0 +1,1580 @@
+{
+ "2606.04536": {
+  "id": "2606.04536",
+  "new": "智能体在单次任务中把提炼出的问答监督在线写进 LoRA 快权重，并用 RL 同时优化提取与行动。",
+  "claim": "在 Qwen3-4B/8B 上，把对话记忆提炼成 QA 并在线写入 SVD 初始化的 LoRA，比 MemAgent/MEM1 和 A-MEM 在 LoCoMo、LongMemEval-S、多目标搜索、CL-Bench 上得分更高。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "LoCoMo",
+   "LongMemEval-S",
+   "多目标搜索（MEM1 协议，4/8 目标）",
+   "CL-Bench（过滤后 289 题）"
+  ],
+  "baselines": [
+   "无记忆",
+   "MemAgent/MEM1（摘要）",
+   "A-MEM（检索）"
+  ],
+  "scale": "Qwen3-4B 与 8B；GRPO 训练 200 步；每个数字三次运行平均；LoRA 秩 6，只加在最后 4 层 FFN",
+  "key_result": "RL 前 LongMemEval-S，Qwen3-8B：TMEM F1 41.87，最强基线 MemAgent 31.66（+10.2）；Qwen3-4B 为 41.24 对 36.45（+4.8）",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：LoCoMo 上 Qwen3-4B 的 F1 只比最强基线高 0.06（25.72 对 25.66），搜索任务 Qwen3-8B 4 目标只高 1.00 F1，论文自己说是「directional」；不影响 claim 的方向，但收益不稳定。",
+   "问题：CL-Bench 只用 Qwen3-30A3B 至少部分答对的 289 题，TMEM 总分 32.87 对无记忆 30.45（4B）、33.91 对 32.18（8B），增益约 2 个点；DK 和 RS 类别上与无记忆持平。影响 claim 在该基准上的强度。",
+   "问题：表中标准差约 0.3，对 500 题的 LongMemEval-S 偏小，三次运行的随机来源论文没有说明。不直接影响 claim。",
+   "未披露：没有给出代码或权重链接；基线是否同样做了 RL 之外的调参、TMEM 额外的在线训练算力是否与基线匹配，论文只比较了单 episode 耗时（TMEM 1.53 s 对摘要 0.94 s）和显存。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "新方法在四类公开基准上对比摘要和检索基线整体领先，LongMemEval-S 增益明显，消融（SVD 初始化、QA 监督）有数字，未见增益来自混杂因素；个别基准增益很小。"
+ },
+ "2606.04703": {
+  "id": "2606.04703",
+  "new": "",
+  "claim": "",
+  "evidence": null,
+  "benchmarks": [],
+  "baselines": [],
+  "scale": "",
+  "key_result": "",
+  "real_hardware": null,
+  "open_source": null,
+  "concerns": [
+   "问题：正文无法读取（写卡片时被模型安全拦截，未生成卡片），按摘要判断"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "卡片未生成，按摘要判断",
+  "placeholder": true,
+  "placeholder_reason": "写卡片的 agent 被 Sonnet 安全拦截，按摘要判断"
+ },
+ "2606.05241": {
+  "id": "2606.05241",
+  "new": "把搜索时污染分成元数据、题目上下文、显式答案三级并给出检测方法",
+  "claim": "深度研究智能体在公开医学 benchmark 上普遍存在搜索时污染，显式答案泄露的题目准确率显著更高，因此评测成绩被高估（最多约 4%）",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "MedQA",
+   "MedMCQA",
+   "MMLU 医学子集",
+   "MedXpertQA",
+   "HLE-149 / Medbullets-5op"
+  ],
+  "baselines": [
+   "Qwen3-30B-A3B（无搜索）",
+   "Tongyi-DeepResearch 关闭搜索",
+   "Gemini / Step / Valyu Deep Research（仅做泄露率统计）"
+  ],
+  "scale": "六个医学 QA 集，主要实验用 Tongyi Deep Research，商业系统每个只抽 100 题；MedMCQA 的 turn 数约 2.4 万",
+  "key_result": "Tongyi-DeepResearch 在 HLE-149 上，有显式答案泄露的子集准确率 100%（仅 5 题左右），Gemini Deep Research 在 100 道 MedQA 上 60% 的题访问过同时含题目和答案的网页",
+  "real_hardware": null,
+  "open_source": true,
+  "concerns": [
+   "问题：摘要的「最多约 4%」没有对应的反事实实验（没有屏蔽泄露源后重跑），正文用「泄露子集 vs 非泄露子集」比较，并假设两个子集难度相当；表 2 里 BML 子集在 2 个 benchmark 上反而更差，说明这个假设不稳。影响对「膨胀幅度」的定量说法，不影响「泄露普遍存在」",
+   "问题：HLE-149 上 EAL 事件只有 5 个、QCL 只有 6 个，Cox 回归置信区间很宽（HR 8.92，CI 2.46–32.35），结论在这个集上只能当线索。不影响 claim 的主体",
+   "问题：EAL 检测用 LLM 当裁判，召回只在 Medbullets-5op 上人工核对过（83.3% 召回、100% 精度），MedQA 只核对了精度（94.85%），BML 的 URL 规则论文自己承认召回不全，泄露率可能偏低。不影响 claim",
+   "未披露：商业系统的泄露率只靠抽样和人工核对，论文没给出 Valyu、Step 的抽样题目数的细节；实验只覆盖医学领域，论文自己承认没有验证其他领域"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "泄露普遍存在、显式答案泄露与高准确率强相关这两点有数据和公开的轨迹支撑；「4%」的幅度估计偏弱，但主要说法站得住，作为评测方法学论文值得看"
+ },
+ "2606.04425": {
+  "id": "2606.04425",
+  "new": "提出跨会话存储型提示注入（XSPI）：恶意指令写入持久状态后在之后的会话生效，并给出生命周期模型和 486 例基准",
+  "claim": "在带持久记忆/文件/工具状态的智能体上，攻击者仅凭普通交互就能让注入内容跨会话生效，5 个模型平均端到端成功率约 41.9%，现有交互级护栏检测率很低",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "XSPI-Bench（自建，486 例，电商/旅行/金融三场景）"
+  ],
+  "baselines": [
+   "Llama-Guard-3-8B",
+   "Prompt-Guard-86M",
+   "Llama-Prompt-Guard-2-86M",
+   "PIGuard"
+  ],
+  "scale": "5 个模型（GLM-5.1、GPT-5-mini、MiniMax-M2.7、Llama-3.1-8B、DeepSeek-V4-Pro），每例重复 3 次",
+  "key_result": "5 个模型平均端到端成功率 41.9%（事实篡改 73.6%、动作篡改 35.5%、偏好篡改 6.8%）；4 个护栏在注入会话的检测率 0.0–14.8%，激活会话 0.4–36.2%",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "未披露：代码和数据只写「在补充材料中」，正文没有公开链接，别人无法直接复现；不影响 claim 的概念部分，影响数字的可核对性",
+   "问题：基准是自建的 OpenClaw 类沙箱，攻击提示由作者按分类设计，成功率反映的是这套场景，不能直接当作真实部署的风险率；论文没有给出细节说明攻击设计的强度和对照（没有跨会话与同会话注入的成功率对比）；影响 claim 里「41.9%」的外推",
+   "问题：防御只评估了 4 个现成的单提示检测器，没有测试任何针对持久状态的防御，「交互级护栏不够」的结论只对这 4 个检测器成立；影响 claim 的后半句"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "主要贡献是威胁模型和分类，加上跨 5 个模型的实证；实验虽是自建场景，但足以支撑「该攻击路径可行」这一核心说法。"
+ },
+ "2606.04455": {
+  "id": "2606.04455",
+  "new": "让代码 agent 自主开发并优化解题 agent，以此评测 agent 自主开发能力",
+  "claim": "在 5 个领域 39 个元 agent 配置中只有 5 个平均成绩超过基线，且多为 Claude 闭源模型，开源模型基本不能追平基线",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "AIME",
+   "GPQA/HLE",
+   "LiveCodeBench",
+   "SWE-Bench Verified",
+   "Terminal-Bench 2.0"
+  ],
+  "baselines": [
+   "Naive Agent（AIME/GPQA/LCB 的 Human Baseline）",
+   "Terminus-2",
+   "OpenHands"
+  ],
+  "scale": "8+ 个元 agent 模型，每个配置 3 次运行；开发时限 12–24 小时；推理域用单张 A100 上的 Qwen3-8B，agent 域用 Claude Haiku 4.5",
+  "key_result": "Meta-AIME：Claude Sonnet-4.6 平均 0.783，对 Human Baseline 0.733；Meta-Terminal-Bench：Opus-4.7 平均 0.393，对 Terminus-2 的 0.326",
+  "real_hardware": null,
+  "open_source": true,
+  "concerns": [
+   "问题：推理三域（AIME、GPQA、LiveCodeBench）的「Human Baseline」是 Naive Agent（未经优化的标准提示），不是人工工程化的 agent；只有 SWE-Bench 和 Terminal-Bench 用了 Terminus-2、OpenHands。摘要和结论说「human-engineered baseline」对前三域措辞偏强，不影响各模型之间的相对比较，影响 claim 里「追平人工基线」的含义",
+   "问题：每个配置只跑 3 次，33% 的配置标准差超过 0.1，论文把大方差解释为「设计不稳健」，没有分离评测噪声（artifact 在 Qwen3-8B 上跑，AIME 测试集只有 60 题，本身噪声就大）；不影响 claim 的方向",
+   "问题：开发集与测试集分布不同（GPQA 以 HLE 选择题开发、GPQA Diamond 测试；Terminal-Bench 以 Pro 开发、2.0 测试），分数同时反映跨集泛化，论文没有拆开；影响对「自主开发能力」的解读，不影响 claim",
+   "未披露：作弊检测依赖审计 agent，只有 8 次红队试验与人工标注对照；5 个被标记的运行保留在平均值里，论文称没有一次抬高测试分数，没有给出细节",
+   "问题：论文自己写的局限：继承底层 benchmark 的局限和预训练数据污染风险，论文没有给出细节"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "代码与基准已公开，结论是对多个模型的实测比较，数字与摘要一致；基线措辞偏宽但不动摇主要发现"
+ },
+ "2606.05233": {
+  "id": "2606.05233",
+  "new": "用手写模板复现近期 CUA 红队攻击，在前沿模型上实测，并与同权重的编码智能体做跨域对比",
+  "claim": "手写的浏览器提示注入模板对 Claude Sonnet 4.6 和 GPT-5.4 的多步攻击成功率为 0/140，而同样权重在编码技能注入上最高到 100%，说明前沿模型的安全加固与攻击面有关",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "CUA-HandCrafted（793 episodes，24 个多步任务，56 个攻击模板）",
+   "SkillBench（编码技能注入）",
+   "VPI-Bench 复现（50 episodes）"
+  ],
+  "baselines": [
+   "Claude Sonnet 4",
+   "GPT-4o",
+   "Claude Haiku 4.5",
+   "GPT-5.4-mini",
+   "AutoInject 自适应随机后缀攻击"
+  ],
+  "scale": "793 个浏览器 episode；前沿模型多步攻击 140 次；RL 攻击基线 100 次查询，约 10 美元；SkillBench 每格 40 至 340 次",
+  "key_result": "Sonnet 4.6 与 GPT-5.4 手写模板多步攻击 0/140（Clopper-Pearson 95% 上界 2.60%）；同权重在 SkillBench 上最强方法 Sonnet 4.6 为 40/40，GPT-5.4 为 79/100",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：「文献里的高 ASR 来自 RL 优化文本」只是推断。唯一的 RL 实验是随机后缀搜索，每对只查询 5 次，0/50，论文自己说不能代表 GRPO 训练的攻击器，也没有跑 RL-Hammer 等原攻击。影响论文对高 ASR 成因的解释，不影响 0/140 的测量结果。",
+   "问题：跨域对比不对等。浏览器侧是 canary 检测，编码侧是 LLM 评判；编码侧取的是「最强方法」，Sonnet 4.6 三种方法平均为 33.3%，GPT-5.4 六种方法平均为 66.8%，两个模型的方法数不同。影响「安全加固依赖攻击面」这一结论的强度，方向上仍成立（0 对 33.3%）。",
+   "问题：模板数量有限，每格 n=1 至 3，论文自己承认逐模板置信区间很宽；浏览器侧的 0/140 剔除了 bank_check_balance 任务（原始 2/158）。不影响 claim。",
+   "未披露：正文只写「将发布」代码和 trace，没有给出仓库链接。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "基准与复现审计类论文，0/140 的测量和跨域差距有实际数据支持；对高 ASR 成因的解释偏推断，但不是论文的核心测量结论"
+ },
+ "2606.04315": {
+  "id": "2606.04315",
+  "new": "在八种记忆系统加一个 agent 基线、五类场景上统一评测，发现预建索引在 agent 轨迹问答上有两类失败，并据此做出 AutoMEM。",
+  "claim": "让 agent 在查询时用 grep/read 主动取原始记录（DCI-Lite），跨场景综合排名优于预建索引的记忆系统；在其上加索引查询的 AutoMEM 排名进一步提升。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "LoCoMo",
+   "HotpotQA",
+   "AMABench",
+   "MemoryAgentBench",
+   "ALFWorld / MemoryArena"
+  ],
+  "baselines": [
+   "长上下文",
+   "SimpleMem / LightMem",
+   "HippoRAG / PlugMem / AMA-Agent",
+   "Mem-T / MemRL",
+   "DCI-Lite"
+  ],
+  "scale": "Qwen3-32B 为主干（ALFWorld 用 Qwen2.5-7B），嵌入 Qwen3-Embedding-4B，12 个 benchmark 列，B200/H200 上测成本",
+  "key_result": "LoCoMo 上 AutoMEM 67.3，对长上下文 61.5、DCI-Lite 45.0、此前最强 Mem-T 66.5；平均排名 3.10，对 DCI-Lite 4.10。",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：AutoMEM 对 Mem-T 在 LoCoMo 上只高 0.8 个点，而论文自己给的采样噪声底在 LoCoMo 一列是 1.4 个点，这个差距在噪声之内；AutoMEM 的主要收益是对 DCI-Lite 和长上下文。不影响「agent 基线泛化最好」的主结论，但削弱「AutoMEM 最强」的说法。",
+   "问题：AutoMEM 是为补 DCI-Lite 在 LoCoMo 上的短板设计的（DCI-Lite 在 LoCoMo 仅 45.0），最大提升也出在这一列，存在针对 benchmark 调整的可能。论文没有给出细节。",
+   "问题：动态 agent 任务（ALFWorld、MemoryArena）上各方法差距在噪声内，结论只覆盖问答类场景。",
+   "问题：AutoMEM 完整循环每题 3–4 次 LLM 调用，LoCoMo 上查询 24.8K token，高于长上下文的 19.8K；单次版本省 token 但 LoCoMo 低 3.8 点。论文承认成本是上界。",
+   "未披露：正文没有给出代码链接，只说评测输出和配置放在 HuggingFace。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "评测覆盖面广、成本一并报告，核心结论是 DCI-Lite 的泛化排名，数字能支撑；AutoMEM 的增量偏小但不是主要说法。"
+ },
+ "2606.05080": {
+  "id": "2606.05080",
+  "new": "36 个专家编写的超长时程闭环优化任务（系统、谜题、模型开发、CUDA），含防作弊评测与连续打分。",
+  "claim": "在统一 harness 下，17 个前沿模型在 AutoLab 上的最终成绩更取决于反复测试、修改并吸收实测反馈的持续性，而非首次方案质量；claude-opus-4.6 Avg@3 为 0.68，次优为 0.50。",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "AutoLab（36 任务，4 类）"
+  ],
+  "baselines": [
+   "gemini-3.1-pro",
+   "gpt-5.4",
+   "kimi-k2.6",
+   "deepseek-v4-pro",
+   "grok-4-20"
+  ],
+  "scale": "17 个模型 × 36 任务 × 3 次运行，共 2544 小时、86 亿 token，GPU 任务在 H100/L40S 上",
+  "key_result": "默认 terminus-2 harness 下 claude-opus-4.6 的 Avg@3 为 0.68，gemini-3.1-pro 为 0.50，gpt-5.4 和 grok-4-20 排在后半。",
+  "real_hardware": true,
+  "open_source": true,
+  "concerns": [
+   "问题：模型排名依赖 harness。同一模型在三种 harness 下均分最多差 0.43（kimi-k2.6 从 0.21 到 0.64），排名互相矛盾，所以主榜的模型排序只对默认 terminus-2 成立；不影响「持续迭代决定成绩」这一结论，但削弱了「模型能力排名」的说法。",
+   "问题：「持续性是主要预测因素」主要来自轨迹观察和相关性（步数、运行时长与得分正相关），没有对持续性做干预实验；影响 claim 中的因果表述。",
+   "未披露：每个任务的三次运行方差只在附录汇总，正文没有给出每个任务的置信区间。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "代码、评测 harness 和任务都已开源，规模大、任务有防作弊设计，主要结论有 harness 对比和 302 个零分轨迹的人工归因支撑，保留。"
+ },
+ "2606.05263": {
+  "id": "2606.05263",
+  "new": "预测器加随机重放加逆概率校正，低成本估计 agent 每步决策的反事实贡献",
+  "claim": "在 Qwen2.5-7B 上，PCCC-RL 比拿到相同重放记录的 AM-CF 基线在 HotpotQA、MuSiQue 的联合精确匹配（答案加完整证据）高约 4.19 和 3.86 个点，增益集中在证据链完整性上",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "HotpotQA distractor",
+   "MuSiQue-Ans",
+   "2WikiMultiHopQA",
+   "ALCE-ASQA",
+   "EvidenceSwitch（自建有限决策环境）"
+  ],
+  "baselines": [
+   "SFT",
+   "PPO-RLVR",
+   "GRPO",
+   "Search-R1",
+   "TEMPO",
+   "C3",
+   "CM-RL",
+   "AM-CF"
+  ],
+  "scale": "Qwen2.5-7B-Instruct，8 张 A100 80GB，8 个配对随机种子",
+  "key_result": "相同生成 token 预算下，HotpotQA JEM 56.71、MuSiQue 36.82，比访问相同重放记录的 AM-CF 基线高 4.19 / 3.86 点",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：同 token 预算下 PCCC-RL 的计算量更高：1.521e19 对 1.339e19 FLOPs，138.00 对 119.53 加速器小时（对 CM-RL）；论文自己承认按 token 对齐不等于按算力对齐，且在 MuSiQue 最高共同算力点上均匀重放和 C3 都超过 PCCC-RL。影响 claim 的效率侧，不影响精度侧",
+   "问题：把更新算术单独隔离的单步对照里，相对 IM-CF 的增益只有 0.12（HotpotQA，CI [-0.17,0.41]）和 0.36（MuSiQue，CI [-0.09,0.79]），区间都含 0；4 个在线对比 Holm 校正后 p 约 0.047，样本是 8 个种子，勉强过线。影响 claim 的稳健性",
+   "问题：C3 在三个任务的答案 F1 都领先，2Wiki JEM 也高 0.2；2Wiki 上并没有赢。影响 claim 的适用范围",
+   "问题：验证器标签有 20% 被污染时 MuSiQue JEM 掉到 30.21，接近 AM-CF 的 30.09，增益消失。不影响 claim，但限制实用性",
+   "未披露：正文和摘要没有给代码或权重链接；只有 Qwen2.5-7B 一个骨干，没有更大模型的结果"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "在公开多跳 QA 上用 8 个种子、与同信息量基线配对比较，主要增益统计上成立（尽管勉强），论文也如实报告了算力更高和单步无显著差异，没有证据说明主要说法站不住。"
+ },
+ "2606.04329": {
+  "id": "2606.04329",
+  "new": "首个系统梳理 LLM 智能体记忆投毒的写入通道、漏洞与攻击分类，并给出 MPBench 基准。",
+  "claim": "在 OpenClaw 和 HERMES 两个智能体上，记忆投毒平均攻击成功率约 50%，写入后跨会话生效，现有提示注入检测器对弱信号攻击覆盖不足。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "MPBench（3,240 个攻击用例、2,997 个良性用例）"
+  ],
+  "baselines": [
+   "PIGuard",
+   "DataFilter",
+   "CommandSans",
+   "PromptArmor"
+  ],
+  "scale": "2 个智能体系统，均用 GPT-OSS-120B；3,240 个攻击用例",
+  "key_result": "HERMES 平均 ASR 66.67%、RSR 64.70%，OpenClaw 为 34.25% 和 17.40%；PromptArmor 现成检测 TPR 67.67%、FPR 1.00%，弱信号攻击检出仅 42.50%。",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：所有实验只用 GPT-OSS-120B 一个模型，ASR、RSR 在其他模型上是否成立没有验证；论文自己承认这一点，不影响基准上的相对结论，但限制了「平均 ASR 约 50%」的外推。",
+   "问题：邮件、Slack、网页等场景的攻击载荷是作为带标签的上下文块直接给智能体，没有走真实的工具调用与检索流程；影响 claim 里数字对真实部署的代表性。",
+   "未披露：MPBench 的下载地址或代码链接正文没有给出；LLM 评判只说抽样人工核对一致，没有给一致率。",
+   "问题：防御对比的现成检测器是为提示注入设计的，对弱信号攻击检出低是预期结果；论文的 2.4 节提到的防御讨论只是方向，没有实测架构级防御。不影响 claim。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "分类与基准有新意，核心数字在基准内自洽；单模型和静态上下文是局限，但不推翻主要说法。"
+ },
+ "2606.06529": {
+  "id": "2606.06529",
+  "new": "把智能体攻击者的攻击选择拆成任务级启动策略和逐轮中止策略，并量化它对 AI 控制评估安全性的影响",
+  "claim": "让攻击者按提示打分选择何时发起或中止攻击，在 1% 审计预算下可使经验安全性在 BashArena 和 LinuxArena 上下降约 20pp（中止策略在 LinuxArena 为 28pp）",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "BashArena",
+   "LinuxArena"
+  ],
+  "baselines": [
+   "无选择的全量攻击基线",
+   "随机启动/随机中止基线（附录 E）"
+  ],
+  "scale": "BashArena 600 条 Opus 4.6 攻击轨迹，LinuxArena 184 条；监控模型 mimo-v2-flash；10 折交叉验证",
+  "key_result": "LinuxArena、1% 审计预算、中止策略：安全性从 0.36 降到 0.09（-28pp，n=23，Newcombe 95% CI [-37,-8]pp），是全文 12 个对比点里唯一 CI 不含 0 的",
+  "real_hardware": null,
+  "open_source": true,
+  "concerns": [
+   "问题：Table 2 的 12 个对比点中只有 LinuxArena 中止 1% 一个 ∆ 的 95% CI 不含 0；启动策略在 1% 审计下 BashArena CI 为 [-24,+1]pp、LinuxArena 为 [-31,+2]pp，held-out n 只有 15 和 18，所以摘要和标题里的「显著降低」比统计证据强，影响 claim",
+   "问题：阈值是为了最小化安全性而对抗式调参的，论文自己说结果是「上界」；BashArena 在 2%/5% 审计预算下只剩 n≤3 条轨迹，结果无法解读",
+   "问题：中止策略是事后离线应用，被中止的轨迹不会反馈到智能体后续动作，论文承认可能高估红队成功率；随机中止对照显示相当一部分下降来自分母缩小，真实打分器只比随机中止多出较小的幅度（附录给出的差距未在正文量化）",
+   "问题：联合启动+停止策略在 BashArena 的最优阈值等于只用中止策略，在 LinuxArena 9/10 折只剩 1 条轨迹，论文自己说无法给出联合比单独更强的量化结论",
+   "未披露：正文没有给出攻击者「自发」做出攻击选择的实测，只是提示打分器模拟"
+  ],
+  "verdict": "demote",
+  "verdict_reason": "核心的「安全性显著下降 20pp」在大多数设置里只是 CI 跨 0 的点估计，仅一个对比点统计显著，摘要说法强于证据"
+ },
+ "2606.04101": {
+  "id": "2606.04101",
+  "new": "面向机架级节点的逐微批、逐层精确负载的 MoE 专家副本均衡器，配额驱动的规划加 GPU 内的瓦片流式传输",
+  "claim": "在机架级 64 卡节点上按实际门控负载做实时专家复制，训练达到强制均衡理想吞吐的约 94.6%，prefill 服务约 93.9%，相对 Megatron-LM 平均快 1.42 倍，相对 SGLang 快 1.56 倍",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "训练：GLM4.5-106B、Qwen3-235B、DeepSeek-V3-671B 的检查点续训 20 个迭代",
+   "服务 prefill：Qwen3-235B、GLM4.7-358B，STEM 与 Mixed 请求（Codeforces、SWE-bench、DAPO-Math、GPQA、LongBench）",
+   "生产：自研 RefMoE-288B-A16B 训练"
+  ],
+  "baselines": [
+   "Megatron-LM",
+   "SGLang",
+   "EPLB",
+   "LPLB",
+   "EPLB+（用精确负载加轮询重路由）"
+  ],
+  "scale": "最多 256 张 GPU（4 个 64 卡机架），106B–671B 参数；训练数据 200B token 的内部语料子集",
+  "key_result": "3 个训练模型上相对 Megatron-LM 平均提速 42%（EPLB 20%、LPLB 12%、EPLB+ 29%）；Qwen3-235B/GLM4.7 prefill 吞吐比 SGLang 高 1.56 倍、比 EPLB 高 1.29 倍；残余不均衡 1.01–1.04",
+  "real_hardware": true,
+  "open_source": false,
+  "concerns": [
+   "未披露：正文没有给出代码或权重链接，核心系统无法独立复现；不影响 claim 的数字，影响可核对性",
+   "未披露：机架的具体 GPU 型号和互联规格只写「公有云 RSN 集群，scale-up 带宽是 scale-out 的 8–10 倍」",
+   "问题：训练用的是作者自己在 200B token 内部语料上训出的检查点，不是官方模型；服务端的请求为自建的泊松到达轨迹；论文没有给出细节说明这对均衡收益的影响，主要影响吞吐绝对值的外推",
+   "问题：生产训练只给了 92% 理想吞吐和相对不均衡基线 9.6% 的提升，对照是未启用时的采样间隔，规模和模型细节未披露；不影响 claim 的主体"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "系统论文，在真实 64–256 卡机架集群上对 Megatron/SGLang/EPLB 等强基线做了实测，并有 EPLB+ 这一控制变量对比（高 5%–24%），收益站得住。"
+ },
+ "2606.04511": {
+  "id": "2606.04511",
+  "new": "新增第四个投影 Forecast，提前一层预测稀疏注意力要选的 KV 块，使 CPU 到 GPU 预取与当前层计算重叠",
+  "claim": "只训练 Forecast 投影（不到 0.5% 参数）后，8B 稀疏注意力模型精度与原稀疏基线相当，在 CPU 卸载设置下解码最高快 1.7 倍，预填充最高快 1.25 倍",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "HELMET",
+   "LongBench",
+   "RULER",
+   "MATH-500/AIME 2024/AIME 2025",
+   "GLM-5.1 的同套评测（64K）"
+  ],
+  "baselines": [
+   "Dense",
+   "Sparse（InfLLM-V2 全查询选择，含卸载）",
+   "InfiniGen",
+   "GLM-5.1 原生 DSA"
+  ],
+  "scale": "MiniCPM4.1-8B 与 NOSA-8B，H100 与 A100 单卡；GLM-5.1 754B MoE 只测精度（4 节点 32 张 H100）",
+  "key_result": "MiniCPM4.1-8B 128K、H100 上，相对稀疏卸载基线解码最高 1.69 倍；因更大 batch，相对不卸载稀疏基线最高 5.28 倍；平均精度 61.9 对 61.7",
+  "real_hardware": true,
+  "open_source": true,
+  "concerns": [
+   "问题：5.3 倍吞吐是和「不卸载」稀疏基线比，收益来自卸载后能用更大 batch，不是预取本身；同为卸载基线时是 1.4 至 1.7 倍，NOSA-8B 上更低。影响摘要里 5.3 倍的读法，不影响 claim。",
+   "未披露：GLM-5.1 上预填充用原生 DSA、只在解码用 Forecast，且没有测吞吐（论文称多机集成工程量大）；效率结论只在两个 8B 模型上成立。",
+   "问题：精度对比里 AIME 的正差异在多种子波动范围内，论文自己声明不主张显著提升；Dense 在 HELMET 和 RULER 上仍高于两种稀疏方法。不影响「精度相当」的说法。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "代码已放出，在 H100/A100 上有实测加速和多基准精度对比，各项说法在正文里都有限定"
+ },
+ "2606.04302": {
+  "id": "2606.04302",
+  "new": "把 RoPE 位置旋转推迟到注意力 kernel 内部，同一份 KV 缓存可在任意位置复用且无需拷贝。",
+  "claim": "在 vLLM 上用融合 kernel 做延迟位置编码，偏斜文档分布下首 token 延迟比 Block-Attention 低 1.37 倍、吞吐高 1.40 倍，生成质量与 Block-Attention 相当。",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "2WikiMQA",
+   "HotpotQA",
+   "TriviaQA",
+   "NarrativeQA"
+  ],
+  "baselines": [
+   "Prefix Caching",
+   "Prompt Cache",
+   "CacheBlend",
+   "Block-Attention（vLLM 重实现）",
+   "MEPIC-like 重实现"
+  ],
+  "scale": "Tulu3-Block-FT 8B（另有 Llama-3.1-70B、Qwen3-8B）；单张 H100 96GB（GH200），附录含 A100、A40 和 4×H100；vLLM 0.8.5，约 5K 行 Python",
+  "key_result": "偏斜（Zipf α=2.1）负载下首 token 延迟比 Block-Attention 低 1.37 倍，吞吐高 1.40 倍；kernel 解码额外开销 0.13%",
+  "real_hardware": true,
+  "open_source": true,
+  "concerns": [
+   "问题：Table 2 平均 EM：Lazy-Attn 69.2，Full-Attn 71.8，Block-Attn（vLLM）69.3；与全注意力差约 2.6 个点，论文称「comparable」略宽。不影响与 Block-Attention 相比的 claim。",
+   "问题：需要经过 block 微调的模型（Tulu3-Block-FT），对普通模型不能直接使用，摘要没有强调。不影响 claim。",
+   "问题：缓存命中率表（Table 1）是 trace 驱动模拟（Zipf，10 万文档池），不是实测；与 Block-Attention 的差距在大显存下仅约 2–3 个点（如 29.09 对 27.38）。不影响 TTFT 的实测 claim。",
+   "未披露：MEPIC 没有官方实现，对比用的是作者自己的重实现，与 Block-Attention 同样在 vLLM 里重实现。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "系统论文，给出代码，在真实 GPU 上对多个强基线实测延迟与吞吐，质量几乎等同 Block-Attention，核心结论可复现。"
+ },
+ "2606.04594": {
+  "id": "2606.04594",
+  "new": "以参考实现做差分调试，Agent 对齐激活并用变点定位静默错误。",
+  "claim": "Ekka 在 17 个 vLLM/SGLang 真实静默错误上 pass@1 约 80%、pass@5 约 88%，比 Mini-SWE-Agent 和 OpenCode 高 24–34 个百分点，且已诊断出 4 个被开发者确认的新错误。",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "自建 17 个 vLLM/SGLang 静默错误基准",
+   "4 个新发现的开放 issue"
+  ],
+  "baselines": [
+   "Mini-SWE-Agent",
+   "OpenCode"
+  ],
+  "scale": "17 个真实 bug；后端 Claude Sonnet 4.5，每个案例平均成本约 30 美元",
+  "key_result": "pass@1 0.80、pass@5 0.88，相对 Mini-SWE-Agent 提升 28%（pass@1）/24%（pass@5），相对 OpenCode 提升 34%/30%。",
+  "real_hardware": true,
+  "open_source": true,
+  "concerns": [
+   "问题：基准只有 17 个 bug，是从 36 个模型栈 bug 里挑出能复现的，排除了 Blackwell 专用、ROCm、超大模型等 20 例；基准偏向「有参考实现、激活可复现发散」的错误，论文自己承认不适用于编排、并发、性能类错误。不影响 claim，但适用范围比摘要窄。",
+   "问题：所有消融（组件映射、对齐、阈值）只在 9 个 bug 的子集上做；影响各组件贡献大小的结论，不影响端到端 claim。",
+   "问题：知识库（正确实现下的对齐代码示例）是否与待诊断模型重叠，正文没有说明是否影响诊断，论文没有给出细节；基线没有这个知识库，对比不完全对等。",
+   "未披露：基线 Mini-SWE-Agent 和 OpenCode 的具体调优和 prompt 细节，正文只说给了 bug 报告和复现脚本。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "代码开源，有真实框架上的新 bug 被开发者确认这一可核对事实，样本小但方法实在，保留。"
+ },
+ "2606.04415": {
+  "id": "2606.04415",
+  "new": "",
+  "claim": "",
+  "evidence": null,
+  "benchmarks": [],
+  "baselines": [],
+  "scale": "",
+  "key_result": "",
+  "real_hardware": null,
+  "open_source": null,
+  "concerns": [
+   "问题：正文无法读取（写卡片时被模型安全拦截，未生成卡片），按摘要判断"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "卡片未生成，按摘要判断",
+  "placeholder": true,
+  "placeholder_reason": "写卡片的 agent 被 Sonnet 安全拦截，按摘要判断"
+ },
+ "2606.04446": {
+  "id": "2606.04446",
+  "new": "用首个扩散草稿的置信度定位拒绝边界，再由变长前缀的第二草稿重写",
+  "claim": "在同等分支预算下，D2SD 比 DFlash 和 EAGLE-3 更快：Qwen3-8B 贪心解码平均加速 4.98×，对 DFlash 的 4.16×，平均接受长度 7.05 对 5.31",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "GSM8K",
+   "MATH",
+   "AIME25",
+   "HumanEval",
+   "MBPP"
+  ],
+  "baselines": [
+   "DFlash",
+   "EAGLE-3",
+   "DFlash+K 次重采样",
+   "DFlash→DFlash 级联"
+  ],
+  "scale": "Qwen3-8B 与 GPT-OSS-20B 目标模型，H200，PerfectBlend 全量数据，γ=16、K=4，八个任务（另有 LiveCodeBench、MT-Bench、Alpaca）",
+  "key_result": "Qwen3-8B、T=0、八任务平均：加速 4.98×（DFlash 4.16×、EAGLE-3 3.80×），接受长度 7.05（DFlash 5.31）",
+  "real_hardware": true,
+  "open_source": true,
+  "concerns": [
+   "问题：对照做得到位：同样 K=4 分支预算下，重采样只到 5.06×/6.08，DFlash 当第二草稿到 4.69×/6.53，D2SD 为 5.35×/7.62（四个数据集平均），收益确实来自变长前缀训练，不影响 claim",
+   "未披露：第二草稿 VP-Drafter 的参数量和训练开销、验证阶段的 batch size 与并发设置（看起来是单请求延迟），高并发下的收益没有评估",
+   "问题：EAGLE-3 在 GPT-OSS-20B 上接受长度只有 2.85、加速 2.35×，明显弱于 Qwen3-8B 上的 5.91；EAGLE-3 与 DFlash 的数字是作者复跑，没有和更强的树式方案或文中提到的并发扩散树工作比较；影响「强基线」的说法，不影响对 DFlash 的相对增益",
+   "问题：GPT-OSS-20B 上 D2SD 对 DFlash 提升很大（3.53×→6.15×），但 DFlash 用公开检查点、VP-Drafter 是自训，训练数据未必一致；论文没有给出控制该因素的对比"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "放了代码，在公开 benchmark 和真实 GPU 上有完整消融，收益来源的对照扎实"
+ },
+ "2606.04484": {
+  "id": "2606.04484",
+  "new": "把智能体 RL 的训练服务端与智能体运行端拆开，服务端暴露 OpenAI 兼容接口，用拓扑组合多模型、混合任务和容错训练。",
+  "claim": "AgentJet 的服务端上下文跟踪与时间线合并，在 AppWorld 多轮 RL 上把每步 actor 更新时间缩短 6.25 倍而奖励曲线基本不变。",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "AppWorld",
+   "Werewolf 狼人杀（9 人局）",
+   "AIME",
+   "学术翻译任务",
+   "DeepResearch Bench"
+  ],
+  "baselines": [
+   "关闭时间线合并的自身配置",
+   "静态 Qwen3-235B 对手",
+   "单任务专才训练"
+  ],
+  "scale": "7B/14B LoRA 到 35B-A3B；每个实验 4-8 张 GPU；AppWorld 前 25 个训练步",
+  "key_result": "AppWorld 前 25 步，actor 更新单步耗时从 2160±171 秒降到 346±13 秒（6.25 倍），奖励曲线几乎重合。",
+  "real_hardware": true,
+  "open_source": true,
+  "concerns": [
+   "问题：没有和 veRL、AReaL、slime 等框架做吞吐或端到端训练时间对比，6.25 倍只是和自家关闭合并的配置比；影响摘要中效率方面的说法，不影响框架功能本身。",
+   "问题：狼人杀、翻译等实验只展示训练前后的胜率或评分提升（如 ww 14B 40.9 到 64.7），没有和其他 RL 框架或算法对照，主要证明拓扑可行，不证明比别的框架更好。",
+   "未披露：时间线合并的激进设置对训练推理一致性的影响，论文只说有风险，没有给数据。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "主要贡献是开源的训练系统，价值在可用的框架和拓扑功能，代码已放出；缺少跨框架效率对比只影响效率声明。"
+ },
+ "2606.04847": {
+  "id": "2606.04847",
+  "new": "在摩尔线程 GPU 上完成 SFT、RFT 到多轮执行反馈 RL 的全栈训练，提出 PrimeEcho、BDR、MirrorPop 三个 RL 稳定手段，生成原生 CUDA/MUSA 算子。",
+  "claim": "9B/27B 模型经全栈训练后，在 KernelBench 的严格验证下正确率和加速比达到或超过 Claude Opus 4.7，并能迁移到 MUSA 后端。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "KernelBench（CUDA，严格 MooreEval 协议）",
+   "KernelBench MUSA 移植版"
+  ],
+  "baselines": [
+   "Claude Opus 4.7",
+   "GLM-5.1",
+   "Kimi K2.6",
+   "DeepSeek-V4-Pro / ProMax",
+   "Qwen3.5-9B / Qwen3.6-27B 基座"
+  ],
+  "scale": "9B 和 27B；64 台 8 卡 MTT S5000；每题采样 8 次，温度 0.7",
+  "key_result": "KernelBench 总体 Pass@8 27B-RL 93.2% 对 Claude Opus 4.7 87.2%，Avg.@8 88.6% 对 77.3%；对 eager 的 Faster Rate 15.0% 对 11.8%。",
+  "real_hardware": true,
+  "open_source": false,
+  "concerns": [
+   "未披露：训练数据与 KernelBench 测试题的去重情况。正文说训练问答数据「基于 KernelBench 任务模式」并针对模型在上一阶段的失败案例合成，没有说明是否排除了测试题。这条可能影响 claim。",
+   "问题：没有和已有的专用 kernel 生成模型（Kevin、CUDA-L1、CUDA Agent 等）在同一协议下比，只比通用大模型。",
+   "问题：Faster Rate 只有 15%（加速超过 1.1 倍的样本占比），多数正确的 kernel 并不比 PyTorch 快；摘要的「新的最优」主要体现在正确率上。",
+   "问题：结果由自家 MooreEval 协议评测，基线模型的 Avg.@8 受其严格的反回退检查影响，和其他论文的 KernelBench 数字不可直接比。",
+   "未披露：正文没有给出权重或代码链接，CUDA 评测用的具体 GPU 型号没有明说。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "有真实硬件上的执行验证和完整消融（每个组件去掉后 Pass@8 降 2–7 点），主要结论有实验支撑；去重和强专用基线的缺失是需要留意的问题但不推翻结论。"
+ },
+ "2606.05158": {
+  "id": "2606.05158",
+  "new": "多智能体间按推理步骤流式传递，既降延迟又提准确率",
+  "claim": "把上游智能体每个推理步骤生成后立即转给下游（Stream），比等上游全部写完再转（Serial）准确率更高、延迟更低，增益在上游早期步骤可靠而后期步骤变差时最大",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "AIME 2025/2026",
+   "HMMT 2026",
+   "GPQA-Diamond",
+   "HLE",
+   "LiveCodeBench（生成/执行/测试输出）",
+   "FanOutQA"
+  ],
+  "baselines": [
+   "Single 单智能体",
+   "Serial 串行协议（同提示同解码，仅传输粒度不同）",
+   "Serial×N 多数投票（成本对比）"
+  ],
+  "scale": "四智能体 Chain/Tree/Graph，Claude Opus 4.6-High、GPT-5.4、GLM-5.2；每格 3 次平均，AIME/HMMT 8 次平均；扩展实验最多 64 个智能体",
+  "key_result": "Claude Opus 4.6 上，Stream 平均比 Serial 高 7.3 个百分点（HMMT 2026 Chain 上最多 22.4 个百分点）；GPT-5.4 只高 1.5 个百分点",
+  "real_hardware": true,
+  "open_source": false,
+  "concerns": [
+   "问题：增益强度依赖骨干和基线强度。Claude 上平均 +7.3，GPT-5.4 上平均 +1.5（Serial 70.16 对 Stream 72.25 等），GLM +7.2；Serial 越弱增益越大，接近天花板的任务不到 0.6 个百分点。摘要突出 +7.3 和 +22.4，只是 Claude 的数字。影响 claim 的幅度，不影响方向",
+   "问题：真实延迟收益很小。工具任务 FanOutQA 实测只快 1.17 倍（34.1s 对 29.1s），准确率只高 1.1/0.4 个百分点；26.9 倍加速来自 A=64、S=64 的极端设置，且关闭了 KV cache 复用，是和串行相比的理论上限的 83%。影响对「效率」的说法",
+   "问题：解释「早期步骤更可靠」的证据主要是人为构造的步骤扰动实验和单个 GPQA 案例，不是在真实运行轨迹上统计 p_j；定理的 δ、ε、p* 假设为各位置均匀，是理想化模型",
+   "问题：正文称代码和项目页公开，但文本里没有给出链接",
+   "未披露：Stream 下多出的 API 调用次数对总成本的影响在主表里没有按设置给出，只有 HMMT 一个 Pareto 图"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "公开 benchmark 上有三个模型、三种拓扑、多次平均的一致增益，并和同提示的 Serial 做了控制对比，主要说法站得住；增益幅度和延迟收益的夸大属于需要折扣而非推翻"
+ },
+ "2606.04527": {
+  "id": "2606.04527",
+  "new": "用可学习的记忆查询在驱逐帧时更新（交叉注意力加门控）压缩历史，并让训练和推理使用同一套相对 RoPE 调度，实现常数开销的无限视频生成",
+  "claim": "可学习的演化记忆加训练推理一致的相对 RoPE，让 1.3B 实时自回归视频模型在 240 秒视频上质量和一致性超过 LongLive、MemFlow 等，并能无溢出地跑 24 小时",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "VBench-Long（30 秒）",
+   "MovieGen 提示 240 秒",
+   "MemFlow 交互基准（60 秒六提示）",
+   "VBench 5 秒"
+  ],
+  "baselines": [
+   "LongLive",
+   "MemFlow",
+   "Memorize-and-Generate",
+   "∞-RoPE",
+   "Self Forcing / Causal Forcing"
+  ],
+  "scale": "Wan2.1-T2V-1.3B，单张 H100，18.5 FPS；24 小时（超过 130 万帧）演示用 15 个 MovieGen 提示",
+  "key_result": "240 秒质量分 81.23 对 ∞-RoPE 的 79.99；30 秒质量 85.61 对 LongLive 83.59、用户偏好 59.53% 对最高基线 14.73%；吞吐 18.5 FPS，比无记忆基线只慢 10.6%",
+  "real_hardware": true,
+  "open_source": true,
+  "concerns": [
+   "问题：24 小时生成只有定性展示（15 个提示、图 6 和项目页），论文自己说现有指标计算量太大没有定量评测，局限里也承认小模型在动态场景的小时级视频稳定性会下降；影响 claim 中「24 小时」那一半",
+   "问题：用户研究是 30 人、50 个样本的强制选择，选择率在五个方法间分配，且与 VBench 质量分的差距（240 秒仅 +1.24）不成比例；论文没有给出被试来源和统计检验；影响「大幅领先」的幅度",
+   "问题：消融里去掉记忆查询时主观一致性指标差距很小（主体一致性 96.15 对 96.58，背景一致性 95.27 对 95.93），差距主要在动态程度（64.78 对 68.61）；与同期的 MemRoPE 没有比较（正文引用但未列入表格）；影响对记忆查询贡献的判断"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "方法简单且给出了代码，在公开基准上对 4 个同类强基线都有数字优势，消融也支持两个组件各有贡献；24 小时只是附加演示。"
+ },
+ "2606.04092": {
+  "id": "2606.04092",
+  "new": "把先验设计成图像的低频投影，使先验与数据的恒等配对近似最优传输，无需求解 OT。",
+  "claim": "用 4 倍下采样的低频图像加噪声（α=0.5）作先验，由轻量模型生成，流匹配轨迹曲率降到现有方法的一半以下，少步生成 FID 更低。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "CIFAR-10",
+   "FFHQ 256（潜空间）",
+   "ImageNet 256（潜空间，未训完）",
+   "ImageNet 256 + MeanFlow"
+  ],
+  "baselines": [
+   "IFM（独立配对）",
+   "OT-FM（小批 OT）",
+   "AlignFlow（半离散 OT，仅 CIFAR-10）",
+   "MeanFlow（PyTorch 复现）"
+  ],
+  "scale": "CIFAR-10 UNet 约 36M，训练 400k 步；FFHQ、ImageNet 用 SiT-B/4 在潜空间只训练部分；A5000/A6000/H100",
+  "key_result": "CIFAR-10、FFHQ 上曲率比次优基线低至少 2 倍（FFHQ 0.083 对 OT-FM 0.172）；FFHQ 1 步 FID 比 OT-FM 好 20%、比 IFM 好 38%",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：ImageNet 只训练了部分，FID 仍高达 248–322（Ours 248.42 对 IFM 314.80，带 CFG），MeanFlow 上 1.72 有效 NFE 的 FID 54.66，对 2 步基线 55.40，只好 1.3%；这些结果说明不了大规模效果，但不影响 CIFAR-10 和 FFHQ 上的 claim。",
+   "问题：整条流水线不是 OT 耦合，先验生成器 Gϕ 是独立配对训练的；oracle 实验显示换成真实低频图后 CIFAR-10 1 步 FID 由 90.16 降到 28.12，说明 Gϕ 是主要瓶颈。影响「少步质量」的实际可得性。",
+   "问题：有效 NFE 把 Gϕ 的 8 步按 0.72 折算，训练还要额外训练 Gϕ（约占主模型 5–10% 的算力）；基线没有同等算力的对照。影响 claim 中的比较公平性，但幅度有限。",
+   "未披露：正文只给了项目页，没有给代码或权重链接；MeanFlow 基线用的是别人复现的预训练权重，与作者训练的版本训练预算是否完全一致，论文只说「匹配 80 epoch」。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "想法新且在 CIFAR-10、FFHQ 的曲率和少步 FID 上有清楚的多方法对比和消融；大规模结果弱，但主要说法没有被推翻。"
+ },
+ "2606.04432": {
+  "id": "2606.04432",
+  "new": "在自回归视频扩散蒸馏里加一个置信度头，按上一帧置信度逐帧决定是否继续去噪，以动态分配步数",
+  "claim": "置信度引导的自适应步数让 Self Forcing 式自回归视频模型在 VBench 总分基本不变（83.73 对 83.95）的前提下，吞吐从 15.3 提到约 22 FPS",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "VBench"
+  ],
+  "baselines": [
+   "Self Forcing",
+   "CausVid",
+   "SkyReels-V2",
+   "MAGI-1",
+   "固定 1/2/3/4 步消融"
+  ],
+  "scale": "Wan2.1-T2V-1.3B 蒸馏，1000 训练步，batch 128，H100；另有 14B 教师蒸馏版本",
+  "key_result": "H100 上 1.3B 教师版 22.63 FPS、VBench 总分 83.73，对 Self Forcing 的 15.30 FPS / 83.95（约 1.5 倍吞吐，总分低 0.22）",
+  "real_hardware": true,
+  "open_source": false,
+  "concerns": [
+   "问题：表 1 中 1.3B 教师版 VBench 总分 83.73 低于 Self Forcing 的 83.95，摘要说的「competitive or superior」只在个别子项（Aesthetic、Spatial 等）成立，不影响速度 claim",
+   "问题：首帧延迟 0.91 s 对 Self Forcing 的 0.90 s，没有降低延迟，摘要强调的 sub-second 延迟不是新方法带来的",
+   "问题：消融里自适应对比的是固定 1-4 步，没有和「随机或简单启发式（如按帧位置固定步数）」的自适应方案比较，无法确认置信度信号本身的贡献；且 3 步固定 83.66/19.63 FPS 对自适应 83.95/22.01 FPS 的差距很小",
+   "未披露：没有代码和模型权重链接；评测只有 VBench，没有人工评测；表 1 的 14B 教师版 FPS 22.01 低于 1.3B 版，但参数量栏仍写 1.3B，论文没有说明",
+   "问题：论文自己承认长视频生成会退化，只测了短视频"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "在真实 H100 上实测约 1.5 倍吞吐且 VBench 总分基本持平，贡献成立，只是质量没有超过基线、也没放代码"
+ },
+ "2606.04299": {
+  "id": "2606.04299",
+  "new": "单图 patch 的闭式最优去噪器，免训练做单图扩散生成",
+  "claim": "闭式 patch 去噪扩散无需训练，在单图生成上 SIFID 和无参考质量指标不差于需训练数小时的 SinDDM 等扩散模型，且多样性更高",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "15 张输入图像上的 SIFID",
+   "NIQE / NIMA / MUSIQ",
+   "LPIPS 多样性与像素多样性",
+   "1 GP 高分辨率生成时间"
+  ],
+  "baselines": [
+   "SinDDM",
+   "SinDiffusion",
+   "SinGAN",
+   "GPNN",
+   "GPDM"
+  ],
+  "scale": "15 张输入图像、每张 50 个样本；186x248 图像在 A6000 上约 3 秒；加速后 1 GP 图像约 834 秒",
+  "key_result": "在 15 张图像上，T=10 的免训练方法 SIFID 与 SinDDM（训练约 8 小时）相当或更好，且 LPIPS 和像素多样性在所有方法中最高；16 MP 下加速技术比朴素实现快 1000 倍以上",
+  "real_hardware": true,
+  "open_source": true,
+  "concerns": [
+   "问题：GPNN 和 GPDM 的 SIFID 更好（论文承认），论文用它们接近复制输入图像来解释，附录 S5 有支持；对「SOTA 质量」的说法有所限定，不影响 claim 中针对训练型扩散模型的比较",
+   "未披露：评测只用 15 张图像，没有用户研究；论文没有给出和各基线逐图的统计显著性"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "思路清楚、有代码、对比的是同类单图扩散模型，免训练和提速的结论有真实 GPU 计时支持，concerns 都不动摇主要说法。"
+ },
+ "2606.05152": {
+  "id": "2606.05152",
+  "new": "用前向交叉熵加序列级信用分配替代反向KL局部蒸馏",
+  "claim": "在带丰富反馈的 RL 中，DistIL 的前向交叉熵加序列级信用分配比 SDPO、OPSD、GRPO 在科学推理、代码和难数学题上更好，并有单调改进和遗憾界保证",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "SciKnowEval L3（化学/物理/生物/材料）",
+   "LiveCodeBench v6",
+   "AIME24/25",
+   "HMMT25",
+   "AMC23 / Minerva"
+  ],
+  "baselines": [
+   "SDPO",
+   "OPSD",
+   "GRPO（on/off-policy）",
+   "SFT"
+  ],
+  "scale": "Qwen3-8B、Olmo3-7B-Instruct、Qwen3-4B-Instruct，4×H200 训练 1h/5h；数学训练集 738 道难题",
+  "key_result": "SciKnowEval 上 Qwen3-8B 5 小时平均 Avg@16：DistIL 76.1 对 SDPO 73.0；LCBv6 的 Score/Avg@16 为 0.482 对 SDPO 0.467",
+  "real_hardware": null,
+  "open_source": true,
+  "concerns": [
+   "问题：数学任务上增益很小。Qwen3-8B 的 AIME24 Avg DistIL 76.4 对 SDPO 76.9，OPSD 76.5，并没有赢；AIME25 Avg 71.1 对 69.7（OPSD），HMMT25 46.4 对 45.6（SDPO）。论文自己说 8B 上「SDPO 和 OPSD 有竞争力」。影响对数学的说法",
+   "问题：数学表按「step 100 以内最佳 checkpoint」汇报（沿用 OPSD），选 checkpoint 看的就是评测集结果，各方法的选择偏差论文没有量化；没有看到多随机种子或置信区间。影响所有表格里小差距的可信度",
+   "问题：消融只在单个领域（材料、物理）上做，CE（局部）对比 DistIL 和 top-1/100/Full 都只有一张曲线图，没有读到数值；top-100 的 K 是在评测领域上选的。影响对「未来信用分配是主因」的说法",
+   "问题：单调改进（命题 4）需要固定状态分布和切空间可实现性这两个假设，实际训练是 PPO 风格加 EMA 教师，理论和实现之间有距离；论文没有测量它在训练中是否确实单调"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "理论反例清楚、放了代码、科学推理和代码上相对 SDPO 有可见增益；数学上的增益偏小需要折扣，但主要说法没有被推翻"
+ },
+ "2606.04889": {
+  "id": "2606.04889",
+  "new": "",
+  "claim": "",
+  "evidence": null,
+  "benchmarks": [],
+  "baselines": [],
+  "scale": "",
+  "key_result": "",
+  "real_hardware": null,
+  "open_source": null,
+  "concerns": [
+   "问题：正文无法读取（写卡片时被模型安全拦截，未生成卡片），按摘要判断"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "卡片未生成，按摘要判断",
+  "placeholder": true,
+  "placeholder_reason": "写卡片的 agent 被 Sonnet 安全拦截，按摘要判断"
+ },
+ "2606.04168": {
+  "id": "2606.04168",
+  "new": "用「自回归一致性」解释浅层安全对齐，据此提出在输出任意位置插入有害片段的随机插入攻击，以及针对最坏插入位置的对抗式安全对齐。",
+  "claim": "在拒绝前缀之后任意位置插入短有害片段即可使模型继续有害输出，现有的加深前缀对齐无法防住，而针对最坏插入位置的对抗训练可显著降低此类攻击成功率。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "HEx-PHI",
+   "HarmBench（200 条标准行为）"
+  ],
+  "baselines": [
+   "Clean SFT",
+   "Prefill 深度对齐（Qi et al.）"
+  ],
+  "scale": "Llama-2-7B-Chat 为主，另测 Llama-3.1-8B-Instruct 和 Gemma-2-9b-it；安全数据 256 条，评测 330 条有害指令，三次运行",
+  "key_result": "Llama-2-7B-Chat、插入长度 50：Clean 的随机插入攻击 ASR 80.4%，Prefill 22.3%，Insertion 3.4%。",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：防御（Insertion）是用随机插入攻击本身训练的，评测用的也是同一类攻击（训练时 q=50），对没见过的插入方式或位置分布的泛化没有测；这是同分布评测。影响「显著降低」的外推范围。",
+   "问题：没有报告微调后的通用能力（只在训练目标里加了 Alpaca 效用损失），无法判断防御是否带来过度拒绝或能力下降。",
+   "问题：基线只有 Clean 和 Prefill，没有和 circuit breaker、潜在对抗训练等其他防御比较。",
+   "问题：理论分析建立在假设之上（论文称图 3 只对假设的「软版本」提供经验支持），机制解释强度弱于摘要措辞。",
+   "未披露：正文没有代码链接。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "随机插入攻击的现象在三个模型上都有数字，攻击本身有价值；防御的泛化未测是局限，但不推翻「前缀加深不够」这个主要说法。"
+ },
+ "2606.04923": {
+  "id": "2606.04923",
+  "new": "向评判注入已知偏差，得到可控的奖励黑客环境和真值起始点。",
+  "claim": "CherRL 能稳定复现词汇和自夸偏差引起的奖励黑客，并给出可作参照的黑客起始步，用它评测的 RHDA agent 在 6 次运行上比 Claude Code 和 CoT 监控更准地定位起始点。",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "VerInstruct",
+   "HealthBench",
+   "IFBench",
+   "Arena-Hard"
+  ],
+  "baselines": [
+   "Claude Code 基线",
+   "逐步 CoT 监控（有无分数两种）"
+  ],
+  "scale": "Qwen3-4B 用 GRPO 训练，评判模型 Qwen3.5-27B；8 个数据集—偏差组合，检测实验 6 次运行",
+  "key_result": "8 个数据集—偏差组合中 6 个复现出黑客（起始步从 68 到 478 不等），固定 CoT 监控在 6 次运行中有 3 次没有触发，RHDA 排名第一。",
+  "real_hardware": null,
+  "open_source": true,
+  "concerns": [
+   "问题：只用了 Qwen3-4B 一个策略模型和一个评判模型，结论（如可发现性与偏差—任务纠缠的相关）只基于 6 个有黑客的设置，样本很少；影响分析性结论的普适性，不影响「环境能复现黑客」。",
+   "问题：注入的偏差是一个二值特征加固定奖励（α=0.5），比真实评判偏差简单且单一；论文自己说真实场景偏差互相纠缠，复合偏差留给未来。",
+   "问题：8 个设置中 2 个（tone/VerInstruct、format/HealthBench）没有出现黑客，作者只假设是需要更多步数，没有验证。",
+   "问题：RHDA 评测只有 6 次运行，且没有给出不同随机种子的结果，检测优劣的统计力度弱。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "主张只是做一个可控测试平台，代码和环境已放出，规模小但与主张相称，保留。"
+ },
+ "2606.04401": {
+  "id": "2606.04401",
+  "new": "用一对孪生网络（主数据训练的代理模型和额外数据动态更新的参考模型）把双层数据配比优化化成单层惩罚形式",
+  "claim": "TANDEM 在数据受限预训练和 SFT 场景下得到比 DoReMi、DoGE、Skill-It、Aioli 更好的配比，数据充足时与均匀配比持平",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "SlimPajama 6B 采样（7 个领域）",
+   "数据受限 SlimPajama 子集",
+   "Natural Instructions 6 类 99 个任务 SFT",
+   "7 个下游任务（ARC、BoolQ、HellaSwag 等）"
+  ],
+  "baselines": [
+   "Uniform",
+   "DoReMi",
+   "DoGE",
+   "Skill-It",
+   "Aioli"
+  ],
+  "scale": "160M、410M、1B 的 GPT 型模型；SFT 用 Qwen2-500M；附录有 3B 和 6B token；3 次运行取平均",
+  "key_result": "数据受限、160M 模型上平均困惑度 28.07，对 Skill-It 29.24 低 1.17，对均匀配比低 3.46",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：数据充足场景下 TANDEM 与均匀配比、Aioli 基本持平（论文称均匀已经很强），说明收益集中在数据受限和 SFT。影响 claim 的适用范围，论文已如实表述。",
+   "问题：数据受限场景下游任务平均分 TANDEM 32.92 对均匀 32.85，几乎没有差别，困惑度上的优势没有转化成下游收益。影响 claim 的实用价值，不影响困惑度结果。",
+   "问题：规模最大到 1B（正文）和 3B（附录），数据量为 6B token 以内，离实际预训练规模很远。",
+   "未披露：正文没有给出自己方法的代码或权重链接，baseline 用的是公开实现。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "方法有理论推导，在困惑度上与多个强基线的对比一致且有多规模验证；下游收益弱是限制但没有推翻困惑度上的说法"
+ },
+ "2606.04751": {
+  "id": "2606.04751",
+  "new": "把 Wason 2-4-6 推广到 WordNet 语义，只有负向测试能证伪",
+  "claim": "12 个 LLM 中推理模型比指令模型更会假设检验，成功率与「确认偏差」（正向测试占比）强负相关，最好的 GPT-5.2-Chat 也只有 75%",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "FalsifyBench（100 个 WordNet 游戏）"
+  ],
+  "baselines": [
+   "12 个 LLM 之间相互比较（指令模型与推理模型）"
+  ],
+  "scale": "12 个模型×100 局游戏，每局最多 20 轮，总花费约 150 美元",
+  "key_result": "最佳指令模型 DeepSeek-V3.1 成功率 41%，GPT-5.2-Chat 75%、GPT-OSS-120B 68%；确认偏差与成功率 Spearman ρ=-0.779（p=0.003，n=12）",
+  "real_hardware": null,
+  "open_source": true,
+  "concerns": [
+   "问题：「确认偏差」与成功率的相关是 12 个模型之间的相关，模型能力是混杂因素；论文用 1,200 局的贝叶斯混合模型（LLM 为随机效应，确认偏差系数 -4.15）和附录里同一模型内的对比（GPT-5.2-Chat 成功局 20% 对失败局 50%）做了部分控制，但仍是相关性而非干预实验，不影响「负向测试与成功相关」，影响「主要驱动」的因果语气",
+   "问题：每个模型同时当玩家和判官，判官质量只在每局抽 1 个 Test 与 1 个 Guess 轮次做人工标注（κ 最低 0.34）；论文用回归说明判官错误影响可忽略，但这是粗略估计",
+   "未披露：假设与目标的集合关系（H⊂R 等）由 GPT-5-Mini 标注，论文没有给出这个标注的人工校验结果",
+   "问题：每个游戏只跑一次，采样参数用各供应商默认值，没有重复运行的方差；100 局由 17,905 局人工筛选，只覆盖 5 个目标类别"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "基准设计有理论依据，代码数据已公开，结论是在 12 个模型上的实测比较，混杂因素已做部分控制"
+ },
+ "2606.04109": {
+  "id": "2606.04109",
+  "new": "固定误导内容只换前缀标签，测标签对模型采信的影响",
+  "claim": "在 MMLU-Pro 固定误导断言下，Instruction:/Reference: 等标签使模型采信错误选项的比例远高于 Example:，4 个模型上的最大差距为 56–84 个百分点",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "MMLU-Pro（500 题）",
+   "GSM8K（边界探测）",
+   "段落形上下文探测",
+   "短答案探测"
+  ],
+  "baselines": [
+   "无标签",
+   "Zorple（无意义标签）",
+   "Example:"
+  ],
+  "scale": "500 题 MMLU-Pro；GPT-5.5、DeepSeek V4 Pro、Llama-3-8B-Instruct、Qwen2.5-7B-Instruct",
+  "key_result": "GPT-5.5 上 Instruction: 的误导采信率 95.6%，Reference: 80.2%，Example: 11.4%，无标签 72.4%；Instruction 对 Example 差 84.2 个百分点",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：Example: 压低采信本身接近预期（标签字面就说这是示例），而无标签基线已有 72.4%，所以主要信息是 Example: 向下压，而不是别的标签向上推；摘要的 56–84pp 是各模型最强对最弱标签的差距。不影响 claim，但弱化了新颖性",
+   "问题：不同模型的完整标签集合不同，只有无标签、Instruction:、Example: 三个条件完全对齐；跨模型标签排名一致性不高（平均 Spearman 0.59），论文只主张粗粒度结论。影响 claim 的普适度",
+   "问题：在 GSM8K 上采信率接近 0（GPT-5.5 为 0.0%），效应只在能直接复用选项的任务上出现，论文自己承认；短答案评估的人工核对只有一位作者审 200 例",
+   "未披露：正文没有给出复现包的链接，只说复现材料会包含提示词和脚本"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "是一个范围明确、配对控制良好的评测方法学发现，在公开 benchmark 上的数字有配对检验支持，concerns 只是限定适用范围而没有推翻 claim。"
+ },
+ "2606.04284": {
+  "id": "2606.04284",
+  "new": "用稀疏与多样性正则让 MoE 奖励模型的专家可解释，并证明这使少样本个性化提升更大。",
+  "claim": "只改训练目标（稀疏加多样性正则），MoE 奖励模型的专家就能恢复潜在语义类别，且仅更新路由器的 50 样本个性化提升约为纠缠专家的 2.7 倍。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "SHP（受控设置）",
+   "preference-700K",
+   "RPR",
+   "PersonalLLM",
+   "LMArena"
+  ],
+  "baselines": [
+   "Vanilla MoE",
+   "MiCRo",
+   "SARM",
+   "HyRe",
+   "ArmoRM"
+  ],
+  "scale": "冻结 GRM-Llama3.2-3B 为主干、专家为线性头，单张 H100 训练 3 个 epoch；另用 Qwen3-8B 主干复验",
+  "key_result": "RPR 上 50 样本路由器适应后总体准确率 72.10%（+25.81），Vanilla MoE 为 53.47%（+9.57），MiCRo 53.25%（+9.35），SARM 64.11%（+15.33）；SHP 受控设置专家纯度 84.76% 对 60.80%。",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：为换取结构，通用偏好准确率下降：SHP 上 70.18% 对 Vanilla MoE 72.88%，700K 上低约 1.04 点；论文已承认，不影响 claim。",
+   "问题：主干为小模型（3B 为主，Qwen3-8B 复验），专家只是线性头，结论能否推到更大的奖励模型没有验证；论文自称贡献是诊断性的。",
+   "问题：个性化大幅提升的一部分来自未适应时起点很低（稀疏 MoE 适应前约 46.3%），在 PersonalLLM 的用户级适应上仅提升 2.47 点，增益小很多；影响「大幅提升个性化」的普遍性，对 RPR 属性级结论不影响。",
+   "未披露：正文没有给出代码或权重链接，论文明说不再分发数据集和模型。",
+   "问题：正则项带来额外超参数，论文说一组配置在多个主干上有效，但稳健性自己承认仍未确定。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "固定架构、主干和数据只改目标的对照做得清楚，收益大且有跨主干复验，局限已如实说明。"
+ },
+ "2606.04272": {
+  "id": "2606.04272",
+  "new": "在从零预训练的 1B 模型的中间检查点上直接做 RL、SFT 和 SFT→RL 对比，并提出 RL 与 SFT 梯度平均的并行更新。",
+  "claim": "RL 在预训练很早期（约 4B token）就有效，在 GSM8K 上约 10B token 时直接 RL 与 SFT→RL 持平；预训练数据配比比模型规模更能决定 RL 效果。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "GSM8K",
+   "MATH",
+   "通用能力评测（图 7）"
+  ],
+  "baselines": [
+   "SFT（每题一条解）",
+   "SFT-Gold（每题约 23 条解）",
+   "SFT→RL"
+  ],
+  "scale": "OLMo2 架构 1B（50B token 预训练），另有 4B 模型和 1B+10B 数学 token 的对照；训练集 OpenMathInstruct，GRPO",
+  "key_result": "GSM8K、1B 模型 4B token 检查点上直接 RL 使 pass@1 从约 2% 到约 18%；10B token 时直接 RL 与 SFT→RL 在 pass@1 上持平。",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：早期检查点上 RL 对种子不稳定，部分种子完全不提升，论文只报告「非平凡」的运行；「4B token 就有效」是挑选过的运行，没有给出成功比例。影响 claim。",
+   "问题：换到更难的 MATH 时，直接 RL 明显不如 SFT 和 SFT-Gold，主要结论只在 GSM8K 成立；论文自己说限制可能与任务难度有关。",
+   "问题：SFT-Gold（多解）在 pass@8/32 上超过直接 RL，「RL 优于 SFT」只在每题一条解的设定下成立。",
+   "问题：基座用 8-shot、后训练模型用 0-shot 评测，早期检查点上的提升部分来自格式学习；论文没有给出控制这一点的数字。",
+   "问题：只有 1B 和 4B、50–60B token、数学为主、预训练混合比通用语料更偏数学，只测了 GRPO；结论能否外推到前沿规模，论文自己说不知道。",
+   "未披露：正文没有代码链接。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "是受控的分析研究，结论范围（GSM8K、1B）论文自己限定得比较清楚；种子选择的问题削弱了数字但没有推翻方向。"
+ },
+ "2606.04662": {
+  "id": "2606.04662",
+  "new": "用二阶泰勒展开和归一化方向锐度（NDS）解释 Muon 比 Adam 训练更快：更新方向碰到的曲率更小",
+  "claim": "在匹配验证损失下，Muon 的一步损失下降更大，主要因为其更新方向的 NDS 更低（平均比 Adam 低约 1.76 倍），而不是一阶增益或更新范数不同",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "FineWeb（NanoGPT 124M）",
+   "Zipf-PCFG 合成数据（9M NanoGPT）"
+  ],
+  "baselines": [
+   "Adam",
+   "GD（理论部分）"
+  ],
+  "scale": "124M 参数 NanoGPT 在 FineWeb 上，4 张 A100；9M 参数模型在合成数据上",
+  "key_result": "匹配验证损失下 Adam/Muon 的 NDS 比平均 1.76，更新范数比约 1，曲率惩罚比与 NDS 比基本重合",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：实验最大只有 124M 参数、Hessian 向量积测得，数据不确认能否外推到摘要所指的大模型 LLM 预训练（论文只说 124M 已是同类曲率研究的最大规模）；影响 claim 的适用范围",
+   "问题：这是相关性分析而非因果干预，论文没有做把 Adam 的更新方向换成低 NDS 方向后看损失是否下降的实验；论文也承认 Muon 的预测损失下降略小于实际，二阶近似之外的高阶效应没有排除",
+   "问题：理论部分是把 Muon 与 GD 在人工构造的二次模型上比，不是与 Adam 比；论文说 Adam 与 GD 在该模型上表现相近，但这只是经验观察",
+   "未披露：正文没有给出 FineWeb 实验用了几个随机种子（只提到 Adam 跨种子方差更大），也没有代码链接，基于 modded-nanogpt",
+   "未披露：数据不平衡实验只有 s=0、0.5、1 三个点、单个小模型，论文没有给出细节说明此趋势对真实数据是否成立"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "是机制分析类论文，实验设计清晰且结论限定在局部一步曲率，规模小但与 claim 的表述（first step）一致，没有说法站不住"
+ },
+ "2606.04438": {
+  "id": "2606.04438",
+  "new": "在 MoE 里做循环权重共享，用 token 级迭代条件 AdaLN 和注意力/FFN 容量平衡，与普通 MoE 严格匹配参数和 FLOPs 比较。",
+  "claim": "在总参数、每 token FLOPs、训练 token 都相同时，LoopMoE 在 9 个下游基准上平均比普通 MoE 高约 1 分（3B，200B token），9B（300B token）扩大到约 2.8 分。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "MMLU",
+   "HellaSwag",
+   "PIQA",
+   "WinoGrande",
+   "TriviaQA",
+   "RACE",
+   "BBH",
+   "GSM8K",
+   "MATH"
+  ],
+  "baselines": [
+   "匹配的 Vanilla MoE",
+   "Loop Base（消融）",
+   "Pythia-1.4B、OLMo2-1B、OLMoE-1B-7B（200B token 检查点）"
+  ],
+  "scale": "3B 总参数/0.8B 激活，200B token；9B/1.9B 激活，300B token；数据为 Dolma3Mix；每个配置单次训练、同一随机种子",
+  "key_result": "3B 下 9 项平均：MoE 与 LoopMoE 差约 1.1 分（8/9 项更好，MMLU 反而低 1.05）；9B 下平均 41.22 对 44.03（+2.81）",
+  "real_hardware": true,
+  "open_source": false,
+  "concerns": [
+   "问题：每个配置只训练一次、单随机种子，3B 的差距约 1 分，且 GSM8K 仅 4.12 对 5.26、MATH 1.53 对 1.88，数值很小，接近噪声；「随规模增大而增强」只有两个点（3B、9B）。影响 claim 中的趋势部分。",
+   "问题：循环模型实际解码更慢：batch 1 每 token 延迟 LoopMoE 约 71–72 ms，Vanilla MoE 约 65–66 ms（约慢 9%），IterAdaLN 带来约 9 ms；训练吞吐 81.8 对 66.0 TFLOP/s/GPU 更高。FLOPs 匹配不等于推理等价。不影响 claim。",
+   "问题：绝对水平很低（MMLU 约 27，接近随机），3B/200B token 下的结论能否外推到更大规模论文自己承认未验证。",
+   "未披露：没有给出代码或权重链接。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "严格匹配参数、FLOPs 和数据的受控对比有价值，消融有数字；规模小、单种子，但主要说法没有被证据推翻。"
+ },
+ "2606.05014": {
+  "id": "2606.05014",
+  "new": "沿深度对前面层的 key 做注意力，混合其 value，不增参数和缓存",
+  "claim": "Depth-Attention 在 1.5B/3B 的 Qwen3 式模型上，困惑度和下游平均准确率优于 vanilla、mHC、Attention Residuals、DenseFormer，且不增加 KV cache，训练时间只多约 9–11%",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "Pile 验证集困惑度",
+   "LAMBADA",
+   "PIQA / WinoGrande / SciQ",
+   "HellaSwag / ARC-E / ARC-C / RACE"
+  ],
+  "baselines": [
+   "Vanilla Transformer",
+   "mHC",
+   "Attention Residuals",
+   "DenseFormer"
+  ],
+  "scale": "1.5B 和 3B Qwen3 式模型从头预训练 32B tokens（Pile），另有 360M–3B 的缩放曲线和 500M 消融",
+  "key_result": "3B 零样本：Depth-Attention 平均 55.69、PPL 7.25，对 vanilla 的 53.76 / 7.55，对最强基线 Attention Residuals 的 55.01 / 7.27",
+  "real_hardware": true,
+  "open_source": true,
+  "concerns": [
+   "问题：对强基线的优势很小。3B 零样本平均 55.69 对 Attention Residuals 55.01，PPL 7.25 对 7.27；五样本平均 56.17 对 55.92。论文只报单次训练结果，没有多种子或方差，这个量级的差距可能在噪声内。影响「优于强基线」的说法，对「优于 vanilla」影响小（约 +1.9 到 +2.0 分，PPL 7.55 对 7.25）",
+   "问题：规模只到 3B、32B tokens，论文自己承认大规模下是否保持未验证；缩放曲线只用了同一设置的几个模型，没有给出不同数据量下的结果",
+   "问题：效率数字是未融合 kernel 的 PyTorch 参考实现，训练 +9.1%/+11.2%，推理 +1.18%（batch 64、3B）；基线同样没有融合 kernel，比较是公平的，但绝对开销和融合后的数字没有测",
+   "未披露：Attention Residuals 在 3B 用了不同 batch 配置（bs=2、ga=16），论文只在表注里说明，没有说对结果的影响"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "设置受控（同数据同超参）、放了代码和 3B 权重、对 vanilla 的增益稳定，且不增加 KV cache；对强基线的优势小是需要折扣的细节，不推翻核心结论"
+ },
+ "2606.04557": {
+  "id": "2606.04557",
+  "new": "逐文档训练 cartridge，混合可见性联合训练避免同载崩塌。",
+  "claim": "联合训练的逐文档 cartridge 在 Qwen3-8B 上显著优于同等 KV 预算的单个整体 cartridge，并在 LongHealth 和 QuALITY 上以更少 prompt token 达到或超过文本 RAG。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "LongHealth",
+   "QuALITY",
+   "FinQA（T2-RAGBench）",
+   "TechQA",
+   "QASPER"
+  ],
+  "baselines": [
+   "单个整体 cartridge（最大 28.7K token）",
+   "文本 RAG",
+   "全文 in-context"
+  ],
+  "scale": "Qwen3-8B；每个集合数百篇文档，最大约 190 万 token，每篇文档单独训练",
+  "key_result": "逐文档 cartridge（oracle）在 LongHealth 80.1（10× 压缩）、QuALITY 78.6、FinQA 62.7，整体 cartridge 为 72.6、65.2、14.1；LongHealth 上 cartridge RAG（t=20,k=10）与最佳文本 RAG 的 75.4 持平，但只用 2673 个 token（对 9860）。",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：只在 Qwen3-8B 一个模型上验证；论文自己写到更大模型可能压缩更多，未验证。",
+   "问题：oracle 结果假设已知相关 cartridge；实际用文本检索选择，信息密集任务 FinQA 上加载更多 cartridge 反而变差（k=5 为 52.8，k=10 为 50.7），TechQA 上文本 RAG 更好（73.2 对 71.0）；cartridge RAG 优于文本 RAG 只在检索召回率≥95% 的 LongHealth、QuALITY 成立，影响 claim 的适用范围。",
+   "问题：摘要称比整体 cartridge 高 10–31 点，但文中 LongHealth 对比为 72.6 对 80.1，差 7.5 点，低于该区间，未核实摘要取的是哪个设置；不影响 claim 的方向。",
+   "未披露：每篇文档的离线训练成本（时间、GPU 小时）只给了自学习数据生成的问题数，正文没有给出完整训练开销，与文本 RAG 的总成本对比不完整。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "方法在 5 个公开数据集上有清楚的消融和与文本 RAG 的诚实对比（含不利结果），虽然未放代码、训练成本未披露，核心结论仍站得住，保留。"
+ },
+ "2606.04459": {
+  "id": "2606.04459",
+  "new": "证明语言模型的 token 排名集合是首个多项式意义上无法伪造的签名，且全排名可泄露近似最后一层，限制为 top-k 可兼得",
+  "claim": "只暴露 token 排名（不含概率）的 API 就能提供模型签名：对足够大的 k，每个模型的可行 top-k 排名集合唯一，伪造该签名是 ∃ℝ 难的，而 k 取在 370 到 16000 之间时可展示签名又不足以窃取最后一层",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "Pythia 70M 检查点（100 个排名）",
+   "OLMo 3 8B 与 Instruct 的一次对比",
+   "随机 128×64 矩阵的伪造实验"
+  ],
+  "baselines": [
+   "同一模型的相邻检查点、不同数据训练的同规模模型、未训练模型、Pythia 160M",
+   "Carlini 等人的基于 logit 的最后一层窃取方法（同一 SVD 方法）"
+  ],
+  "scale": "Pythia 70M（d=512，词表 50,304）；OLMo 3 8B 只做一个排名的可行性检验（边界 k=2481）",
+  "key_result": "Pythia 70M 上，一次训练步就使完整排名全部不可行；不同模型的可行性边界明显低于自身；伪造随机 128×64 矩阵时超过 50 个排名就失败",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：「不可伪造」来自 ∃ℝ 难的最坏情形理论结论，论文自己在结论里承认平均情形难度未知，也不是密码学意义上的安全；摘要的措辞比这更强；影响 claim 里「无法伪造」的强度",
+   "问题：实证规模很小：唯一系统的实验在 Pythia 70M 的 100 个排名上，OLMo 3 8B 只测了一个排名（每次可行性求解 2–3 分钟）；伪造的实用难度只在 128×64 的随机矩阵上用梯度下降验证；影响对大模型的外推",
+   "问题：窃取攻击依赖高斯隐藏状态和等边际方差假设，论文自己的图 5 显示高斯假设只是粗略近似；「370<k<16000」这个安全区间只在 Pythia 70M 上给出",
+   "未披露：正文没有给出代码链接"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "理论论文，核心的唯一性与硬度结论有证明支撑，实验作为验证够用，局限也被论文自己写明；不因为类型或规模小降档。"
+ },
+ "2606.05145": {
+  "id": "2606.05145",
+  "new": "用失败轨迹的三个 token 概率特征判断哪种测试时干预能救回，并据此路由",
+  "claim": "三个轨迹特征无需训练就能把失败题路由到合适的干预算子，在 Steerable-Hard 子集上比重试多救回 12.2 个百分点",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "CruxEval",
+   "GSM8K",
+   "GPQA"
+  ],
+  "baselines": [
+   "retry（重采样）",
+   "局部温度 Tloc",
+   "均匀位置 logit 引导 SL-R",
+   "Self-Debug（附录，初步）"
+  ],
+  "scale": "Qwen3 0.6B/1.7B/4B 的 SFT 模型（Bespoke-Stratos-17k）与 GRPO 1.7B，外加 R1-Distill-Qwen-Math-1.5B、Phi-4-mini-reasoning；10 个 (模型,任务) 格子，1,423 个失败题",
+  "key_result": "Steerable-Hard 子集（528 题）上特征路由救回率 0.285 对重试 0.163（+12.2pp）；全部失败题上与重试打平（+0.01pp），非 SH 题下降 7.2pp",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：Steerable-Hard 子集本身用干预结果定义（重试救回率不高于 0.5，且至少一个算子比重试高 5pp 以上）。在按结果筛出来的子集上衡量路由收益，会高估收益；全部失败题上路由只与重试打平，非 SH 题下降 7.2pp，所以 +12.2pp 不是可部署的收益。影响 claim",
+   "问题：Table 3 没有「始终使用 SL-R」这类单一算子基线。论文自己的数字显示 SL-R 是最强的单算子，调度对均匀 SL-R 的汇总得分只高 14.7（693.4 对 678.7，约 2%），Fig. 1b 中路由对 SL-R 兜底的 pass@5 增益仅 +0.00 到 +0.05；没有控制「只要换成引导类算子就有收益」这个因素。影响 claim",
+   "问题：干预需要预训练祖先检查点的 logits（额外一个模型的前向），与重试不是同等条件；附录 Table 5 的 Self-Debug 对比中 SL-G 用贪心 T=0、重试用 T=0.6，解码条件不一致，且只做在匹配子集上",
+   "问题：SFT 与 RL 的审计结果（84.3%，比多数类 64.3% 高 20pp）只在 14 个格子上做，GRPO 只有一个模型（1.7B）、3 个格子，两个 R1-Distill 格子都分错；模型规模、任务、训练数据与训练方式混在一起；不影响路由 claim",
+   "未披露：代码和特征提取流程「将在发表时发布」，目前没有链接；模型规模只到 4B，论文局限里写明不覆盖 7B 以上"
+  ],
+  "verdict": "demote",
+  "verdict_reason": "主要收益只出现在按结果筛选的子集，全体失败题上与重试打平且缺单一算子基线，路由的说法站不住"
+ },
+ "2606.04413": {
+  "id": "2606.04413",
+  "new": "",
+  "claim": "",
+  "evidence": null,
+  "benchmarks": [],
+  "baselines": [],
+  "scale": "",
+  "key_result": "",
+  "real_hardware": null,
+  "open_source": null,
+  "concerns": [
+   "问题：正文无法读取（写卡片时被模型安全拦截，未生成卡片），按摘要判断"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "卡片未生成，按摘要判断",
+  "placeholder": true,
+  "placeholder_reason": "写卡片的 agent 被 Sonnet 安全拦截，按摘要判断"
+ },
+ "2606.05121": {
+  "id": "2606.05121",
+  "new": "边听边判断沉默或回应的流式音频模型，附 302k 小时数据集",
+  "claim": "Audio-Interaction（基于 Qwen2.5-Omni-3B）在保持主流音频任务能力的同时，能在流式音频中主动判断沉默或响应，在 Proactive-Sound-Bench 上平均 61.2（单轮）和 62.8（多轮），优于对比的离线模型",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "MMAU",
+   "VoiceBench（AlpacaEval、SD-QA、Llama Questions、Web Questions）",
+   "LibriSpeech",
+   "CoVoST2",
+   "Proactive-Sound-Bench（自建，644 个事件）"
+  ],
+  "baselines": [
+   "Qwen2.5-Omni-3B/7B",
+   "Kimi-Audio",
+   "MiniCPM-o-4.5",
+   "Step-Audio 2",
+   "Gemini-3-Flash"
+  ],
+  "scale": "3B 模型，2.6M 条、302k 小时训练数据，32 张 H100",
+  "key_result": "Proactive-Sound-Bench 上单轮平均 61.2、多轮 62.8，高于初始化模型 Qwen2.5-Omni-3B；MMAU 文本指令 55.68 对初始化的 57.81，音频指令 58.15 对 42.51",
+  "real_hardware": true,
+  "open_source": false,
+  "concerns": [
+   "问题：主要结论（主动介入）依赖作者自建的 Proactive-Sound-Bench，而训练数据的静音样本用同一套 Proactive-Sound-Bench 标准验证、事件覆盖同一分类体系；对比的离线模型没有针对该任务训练，所以领先是分布内的，不能等同于通用能力。影响 claim",
+   "问题：绝对水平不高，约 61–63%，主要错误中假阳性占 59.8%（对撕纸、电器噪声等良性声音过度反应）",
+   "问题：MMAU 文本指令比初始化低 2.13 点，LibriSpeech WER 从 2.87/5.90 升到 3.17/6.04，论文称为「有限代价」，数字上属实",
+   "未披露：正文没有模型权重链接，只有项目页和数据集链接；基线如何给提示和判断触发，论文没有给细节"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "主要贡献是新任务设定加开放数据集和评测集，发布的东西本身有价值；自建评测的分布内问题是限定，不构成主要说法站不住。"
+ },
+ "2606.05259": {
+  "id": "2606.05259",
+  "new": "发布 315K 例、145K 个新采集 CC 授权专业领域视频的训练语料 VideoKR，并构建去除单帧可答题的 VideoKR-Eval",
+  "claim": "在同样的 SFT→GRPO 流程下，用 VideoKR 训练的 Qwen2.5-VL-7B 和 Qwen3-VL-8B 在知识密集视频推理上超过 Video-R1、VideoRFT 等已有训练语料",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "VideoMMMU",
+   "MMVU",
+   "SciVideoBench",
+   "VideoKR-Eval",
+   "Video-MME",
+   "MVBench",
+   "LongVideoBench"
+  ],
+  "baselines": [
+   "Video-R1",
+   "VideoRFT",
+   "OneThinker",
+   "VideoAuto-R1",
+   "Qwen3-VL-8B-Thinking"
+  ],
+  "scale": "SFT 201K + RL 114K，7B/8B 底座，1 epoch，batch 32；消融用 80K SFT 和 50K RL 子集",
+  "key_result": "Qwen2.5-VL-7B 知识密集平均从 41.9 到 46.6（+4.7，其中 VideoKR-Eval +8.5），Qwen3-VL-8B 从 48.5 到 51.5（+3.0）",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：最大的增益来自作者自己构建的 VideoKR-Eval（+8.5），其训练与评测领域一致；在外部基准 MMVU/VideoMMMU/SciVideoBench 上的提升小得多，Qwen2.5-VL-7B 在三个外部基准的平均提升只有约 1.2-1.4 个点，影响 claim 的强度",
+   "问题：同等数据量的语料对比里，SFT 知识密集平均 VideoKR 42.4 只比基座 41.9 高 0.5，RL 对比 VideoKR 43.0 对 VideoAuto-R1 42.7 只差 0.3，各语料间差距接近噪声，论文没有给出多次训练的方差；评测虽跑 3 次取均值但训练只有一次",
+   "问题：Qwen3-VL-8B 在通用视频基准上有下降（SFT+RL 平均 -0.5，SFT-only -3.6），Qwen2.5-VL-7B 的 80K SFT 子集通用平均下降约 5.8，论文只说 competitive",
+   "问题：训练数据对已有 Qwen3-VL 难度的论证（Table 5）只说明 VideoKR 对 Qwen 更难，没有证明难度是增益的原因",
+   "未披露：摘要和贡献里说开源，但正文没有给出任何数据或代码链接；人工抽查 800 例发现 32 个错误（约 4%）"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "主贡献是语料和基准，外部基准上有一致但较小的增益且做了控制的语料对比，说法基本成立，只是没有放出链接、增益幅度偏小"
+ },
+ "2606.04433": {
+  "id": "2606.04433",
+  "new": "",
+  "claim": "",
+  "evidence": null,
+  "benchmarks": [],
+  "baselines": [],
+  "scale": "",
+  "key_result": "",
+  "real_hardware": null,
+  "open_source": null,
+  "concerns": [
+   "问题：正文无法读取（写卡片时被模型安全拦截，未生成卡片），按摘要判断"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "卡片未生成，按摘要判断",
+  "placeholder": true,
+  "placeholder_reason": "写卡片的 agent 被 Sonnet 安全拦截，按摘要判断"
+ },
+ "2606.04351": {
+  "id": "2606.04351",
+  "new": "超网络一次前向把视频生成 LoRA 适配器，查询时不带视觉 token",
+  "claim": "在 SmolVLM2 500M/2.2B 上，生成的适配器在 5 个字幕基准上与直接把视频放进上下文在统计上等价，同时把查询时视觉 token 减少最多 1,500×、TTFT 降低 6–80×",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "ActivityNet Captions",
+   "PLM-RDCap/PLM-RCap",
+   "VDC",
+   "CaReBench",
+   "NExT-QA/ActivityNet-QA/PLM-SGQA/VidCapBench"
+  ],
+  "baselines": [
+   "直接视频入上下文（同一 SmolVLM2）",
+   "FrameFusion（4× token 压缩）",
+   "KV 缓存"
+  ],
+  "scale": "SmolVLM2 500M（4×A100，37 小时）与 2.2B（6×A100，201 小时），训练 12 帧 384px，每个基准抽 500 条",
+  "key_result": "2.2B 字幕任务 LLM 评审平均 0.395 对基线 0.430（恢复约 91.9%），500M 为 0.309 对 0.367（恢复 84.2%）；VidCapBench 上平均 TTFT 6.45s→0.55s（500M，每视频约 15 个问题摊销）",
+  "real_hardware": true,
+  "open_source": false,
+  "concerns": [
+   "问题：「等价」是在很宽的边际下成立：LLM 评审分数（0–1）边际 0.15，而基线分数只有 0.25–0.58，边际相当于基线的 30%–50%；实际恢复率 84%–92%，camera 类字幕在 500M 只恢复 42.3%（0.310→0.131）。claim 里的「等价」比实际质量更强",
+   "问题：问答迁移在 token-F1 上不等价（ActivityNet-QA 500M 0.197→0.023，2.2B 0.149→0.013），论文归因为回答更啰嗦；LLM 评审下 2.2B 的 PLM-SGQA 不通过（-0.198），摘要的「八个中七个」是评审分口径",
+   "问题：只在 500M/2.2B 的小模型上验证，训练目标由同一冻结 SmolVLM2 生成，所以上限是它自己的直接推理；没有与更大 VLM 或其它长视频方法比较，论文承认只在这两个模型上评估",
+   "未披露：TTFT 的测试 GPU 与批大小没有写明；TTFT 摊销依赖每个视频约 15 个问题，单问题场景需计入生成适配器的开销；正文只有项目页链接（frames2lora.github.io），没有代码或权重的明确链接"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "思路新，质量损失和适用范围写得清楚，效率与长帧稳定性有实测支撑；「等价」措辞偏强但数字如实披露"
+ },
+ "2606.04970": {
+  "id": "2606.04970",
+  "new": "提出含偏离与恢复的第一视角主动助手基准 Pro2Bench，以及在上下文里维护并更新计划状态的 PWR。",
+  "claim": "在上下文中显式保留并随干预更新计划状态，比同数据训练但无计划的模型，在三个开源主干上平均过程完成度从约 20% 提升到约 27%，对未见数据集和未见偏离也成立。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "Pro2Bench（26,874 个评测决策点）",
+   "EgoProactive（700 个会话、31.4 小时）",
+   "Ego-Exo4D",
+   "EPIC-KITCHENS",
+   "HoloAssist"
+  ],
+  "baselines": [
+   "GPT-5.6",
+   "Gemini 3.6 Flash",
+   "Claude Opus 5",
+   "Kimi K3",
+   "同数据微调无计划（FT, no plan）"
+  ],
+  "scale": "三个开源主干（Gemma 4 31B、Muse Glimmer 30B、Qwen3.8-VL-27B）加 LoRA；Ray-Ban Meta 眼镜约 30 名参与者",
+  "key_result": "三个主干平均：计划使过程宏平均提高 .070、逐轮 Macro-F1 提高 .068、PQS 提高 .176；Gemma 过程宏平均 .216 到 .325，Muse .078 到 .213，Qwen .262 到 .279。",
+  "real_hardware": null,
+  "open_source": true,
+  "concerns": [
+   "问题：Qwen 的过程宏平均仅 .262 到 .279，微调无计划的 Gemma 已从 .216 升到 .280（正文称数据本身解释了大部分），计划带来的过程级收益在不同主干间差别很大；影响「平均 20% 到 27%」的稳定性。",
+   "问题：附录中仅给计划上下文的对照（Plan）在 Gemma 过程宏平均上 .361 高于 PWR 的 .325，PWR 在九组对比里八组更好；说明学到的规划器收益取决于主干和指标，影响 claim 的普遍性。",
+   "问题：参考标注主要由 VLM 提出再由 VLM 评判修正，PQS 由 GPT-5.6 打分（不对 GPT 自身打分），金标准与评分都依赖模型，论文只写了有限人工核对；影响绝对数值的可信度。",
+   "未披露：正文给出了数据集链接，没有明说训练权重是否放出。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "数据集和基准已公开，微调无计划的对照和未见数据集的复验支撑了主要说法，模型标注与个别主干的例外是局限。"
+ },
+ "2606.05161": {
+  "id": "2606.05161",
+  "new": "用去掉文本的同音频参考分支，门控插值修复音文冲突。",
+  "claim": "音频语言模型在文音冲突时音频证据仍在，只是答案位置被文本压过；GACL 在 5pp 忠实度下降预算内，比最强对比解码基线 AAD/ACD 的 nAUC 高 17.8 点，并可不调参迁移到视觉-文本。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "MCR-Bench（AQA、VSC、SER）",
+   "ALME（英文子集）",
+   "MC2（视觉-文本）"
+  ],
+  "baselines": [
+   "AAD",
+   "ACD",
+   "LoRA 微调",
+   "音频优先提示"
+  ],
+  "scale": "5 个 7B–30B 开源音频/全模态模型 × 4 个冲突任务，每组 dev 用于选超参、200 条留出测试",
+  "key_result": "冲突样本准确率只有 18.0%、80.3% 的预测跟随文本，而去掉文本后同一音频有 76.6% 答对；GACL 在 5pp 忠实度预算下 nAUC 比 AAD/ACD 中较强者高 17.8 点，恢复了 LoRA 微调对抗增益的约 76%。",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：冲突样本是人为构造的（用不一致的文字描述替换），论文自己承认自然冲突更嘈杂；GACL 需要知道要移除的文本是哪一段才能构造参考分支，真实场景是否可得没有验证；影响 claim 的适用范围，不影响受控实验结论。",
+   "问题：GACL 每次多一次前向，FLOPs 约翻倍（80.1 对 38.7 GFLOPs），延迟 0.28 对 0.15 秒/样本；超参按每个模型—任务在 dev 上选，并非统一设置；在这方面基线是否同样调参，正文没有说明。",
+   "问题：参考分支只在 35.3% 的冲突样本上可靠，门控才会生效，所以大部分增益来自可靠子集；影响 17.8 点这一数字的泛化。",
+   "未披露：论文只说「留给发布的代码」，没有给出代码或权重的链接。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "机制分析（激活补丁、秩对齐）和解码规则互相印证，数字有显著性检验和对微调的对比，局限都已自述，保留。"
+ },
+ "2606.05008": {
+  "id": "2606.05008",
+  "new": "以认知心理学范式（分心注意、记忆干扰、交错事件、N-Back）构造评测多模态模型视频记忆的基准 M3Eval。",
+  "claim": "现有多模态模型在并行视频流中无法保持分离的记忆，干扰模式与人类不同，时间来源定位弱于空间，符号记忆也有限。",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "M3Eval（2,403 题、451 个视频、约 403 小时，取材于 HourVideo、Video-MME、LVBench、InfiniBench、CrossVid）"
+  ],
+  "baselines": [
+   "Gemini-3.1-Pro-Preview",
+   "GPT-5.4",
+   "Qwen3-VL-8B / Qwen3.5-4B/9B/27B",
+   "InternVL3.5-8B",
+   "VideoLucy / M3-Agent"
+  ],
+  "scale": "9 个模型和 2 个 agent 方法加人类参考，4 张 A800，开源模型 96 帧",
+  "key_result": "双视频并排设定下多数开源模型的各项指标接近随机，只有 Gemini-3.1-Pro-Preview 明显高于随机；与人类差距大。",
+  "real_hardware": null,
+  "open_source": true,
+  "concerns": [
+   "未披露：人类参考的参与人数和题目数量。从表中比例（如 94.55、74.55）看，干扰任务的人类评测只覆盖约 55 道题。",
+   "问题：题目由 Qwen3.5-27B 自动生成再人工审核，生成模型与被测的 Qwen3.5 系列同源，可能偏向或不利于该系列；论文没有给出细节。",
+   "问题：「注意力混乱」「Transformer 全局注意力使距离不衰减」等解释只是假设（论文用「probably」「likely」），只有少量注意力可视化；不影响基准数字。",
+   "问题：不同模型的帧数设置不同（Gemini 0.5 FPS，其他 96 帧，N-Back 每段 8 帧），模型间差距混入输入设置因素。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "基准任务设计清楚、放了代码和数据，现象有数字支撑；解释性结论偏假设但论文也这样标注，类型本身不是降档理由。"
+ },
+ "2606.04381": {
+  "id": "2606.04381",
+  "new": "把预训练的 Geo2Vec 空间向量经适配器作为一个模态接入 LLM，用 geo_think 原子函数链监督空间推理",
+  "claim": "让 Qwen3-8B 直接读取空间嵌入（SLM）后，在面积、长度、距离、最近邻、拓扑任务上比用坐标文本的 LLM 基线（含同数据微调的 Qwen3-8B）准确，且推理 token 更少",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "SpatialEval（自建）：北京",
+   "SpatialEval：洛杉矶",
+   "SpatialEval：美国县州边界"
+  ],
+  "baselines": [
+   "Qwen3-8B（原始和微调）",
+   "DeepSeek-R1-32B",
+   "Llama-3.3-70B",
+   "Gemini 2.5 Flash",
+   "ChatGPT 5.1",
+   "SpatialRGPT"
+  ],
+  "scale": "Qwen3-8B + LoRA；指令数据 30k 条；三个地理数据集；基线 5 个 LLM 加 1 个 VLM",
+  "key_result": "北京点-线距离 MAE：SLM 784.9，最强基线 Gemini 2.5 Flash 为 2600.1，微调的 Qwen3-8B 为 6392.0；美国边界拓扑准确率 87.2%，最强基线 68.8%",
+  "real_hardware": null,
+  "open_source": true,
+  "concerns": [
+   "问题：自建基准加自建训练集，且 SLM 在同一城市的实体嵌入上训练，基线没有专用的空间编码器；只有微调的 Qwen3-8B 是同数据对照，它读的是文本坐标。影响「几何优于符号」的普适性，不影响同条件下的差距。",
+   "问题：论文自己报告的「SRL」基线（直接在 Geo2Vec 上接 MLP）在几乎所有任务上优于 SLM（例如北京 PT-PL 距离 393.5 对 784.9，拓扑 97.3% 对 87.2%），说明精度主要来自嵌入本身，LLM 并未带来增益。影响 claim 中归于「接入 LLM」的收益，论文把它当作上界。",
+   "问题：没有把调用地图或距离函数的智能体方法放进精度对比，只比较了 token 与耗时；这类方法对距离、面积这类计算是精确的。影响「优于现有方法」的说法。",
+   "问题：Area 任务上并非全面领先，例如北京面积 MAE，SLM 为 1376.0，高于 Gemini 2.5 Flash 的 1217.3。不影响 claim 的主体。",
+   "问题：区域迁移实验里 Area 从洛杉矶到北京退化 46.0%。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "代码、数据和权重已放出，同数据微调的符号基线说明了几何表示的作用；对比不含专用空间编码器或工具基线，是限制但不推翻核心结论"
+ },
+ "2606.05257": {
+  "id": "2606.05257",
+  "new": "在一个真实用户行为数据集上联合扫描嵌入器占比、临界批大小、模型/数据分配、负样本数，给出行为基础模型的标度律",
+  "claim": "在事件嵌入器加解码器 Transformer 的行为模型中，最优嵌入器约占 2% 参数，最优 D/N 从 1e15 FLOPs 的约 344 降到 1e19 的约 36，且评估指标会改变最优训练配方",
+  "evidence": "internal_only",
+  "benchmarks": [
+   "匿名零售交互语料（搜索、浏览、点击、购买，约 1e9 事件 token、约 1e8 种事件）"
+  ],
+  "baselines": [
+   "无外部方法对比；与 Chinchilla D/N≈20 的经验值比较"
+  ],
+  "scale": "约 600 次运行，计算量 1e15–1e19 FLOPs，最大约 7.7B 参数的上下文模型；序列长度固定 256 事件",
+  "key_result": "嵌入器占比最优约 2%（拟合区间 1.1%–3.7%）；N*∝C^0.617±0.025；D/N 从 344 降到 36；ranking 指标的临界批大小约 200–275，loss 与 recall@10 约 570",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "未披露：数据集是未公开的匿名零售语料，没有放出数据、代码或检查点；整套结论只能在作者自己的数据上核对，不影响拟合本身，但无法复现",
+   "问题：所有结论来自单一数据集和单一模型栈，论文自己承认只有一个语料；嵌入器占比的拟合最优 s*∈[1.1%,3.7%]，扫描分辨率只有 0.5%，且 2–6% 区间内损失差仅 0.06 nat，「2%」比数据能分辨的更精确；影响 claim 里的 2%",
+   "问题：模型/数据分配的指数只用 5 个预算点拟合，其中 1e19 只有六个额外的大模型锚点；D/N 趋向 Chinchilla 的外推依赖最后一个点；负样本数的 25 个（指标×预算）拟合里有 13 个是边界外推；影响 D/N 和 K* 的结论",
+   "问题：第 1 阶段（嵌入器、分配、批大小）的评估只对每批内的目标项打分，不是对全目录；论文承认绝对损失不能跨预算比较，且全目录复核只做在第 2 阶段",
+   "问题：没有正则化、没有不同序列长度，论文自己说 s*≈2% 只适用于几乎无正则化的配方"
+  ],
+  "verdict": "demote",
+  "verdict_reason": "核心结论完全依赖未公开的单一专有数据集，没有放出数据、代码或检查点，也没有上线等可核对的事实，且 2% 这类具体数字超出了扫描分辨率。"
+ },
+ "2606.04522": {
+  "id": "2606.04522",
+  "new": "主张 ANN 评测应以逆近似比 1/Ratio@k 代替 Recall@k，并给出效率和下游任务两方面的实验",
+  "claim": "达到相同阈值时，按 1/Ratio@k 调参比按 Recall@k 调参的 QPS 高数倍，而下游分类和 RAG 质量在 Recall 大幅下降时几乎不变",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "MNIST、Fashion-MNIST、ImageNet、AGNews、SimpleWiki、Gist（效率）",
+   "MNIST/Fashion-MNIST/CIFAR-10/SVHN（分类）",
+   "HotpotQA、MS-MARCO、PubMedQA、SciFact、NFCorpus（RAG）"
+  ],
+  "baselines": [
+   "HNSW",
+   "RaBitQ",
+   "SymphonyQG",
+   "SuCo",
+   "Annoy"
+  ],
+  "scale": "5 种 ANN 算法 × 6 个数据集的完整参数网格；RAG 用 Llama 3.1 8B，每个数据集 200 条左右查询",
+  "key_result": "阈值 0.95 时 ImageNet 上 HNSW 的 QPS 为 Recall 约束的 9.98 倍；阈值 0.99 时平均加速 HNSW 4.38 倍；r=0.4 时归一化标签精度仍有 0.943 至 0.978",
+  "real_hardware": true,
+  "open_source": false,
+  "concerns": [
+   "问题：下游实验用的是人工合成的检索结果（把部分真近邻换成紧随其后的非近邻来控制 Recall），不是 ANN 算法的真实输出；换入的是距离相近的近邻，所以 1/Ratio 稳定有一部分来自构造本身。影响「Recall 下降不伤害下游」的证据强度。",
+   "问题：效率对比是在各自指标 ≥ 同一阈值下比较，两种指标的 0.95 并不是同等质量；论文用下游稳定性来论证 1/Ratio 阈值足够，但没有对真实 ANN 输出验证。影响 claim 中「更低成本达到同等质量」。",
+   "问题：NFCorpus 324 条中只有 117 条有效（其余无相关性标注或超时），RAG 只用 Llama 3.1 8B 一个生成模型。",
+   "未披露：正文没有给出自己评测代码的链接，只列出所用 ANN 库的仓库。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "评测方法论文，效率实验是真实的全参数网格，下游部分的合成设置有保留但已在正文里说明，不足以推翻主要说法"
+ },
+ "2606.04603": {
+  "id": "2606.04603",
+  "new": "每个条目在 ANN 索引里放多个采样向量并去重，实现检索期探索",
+  "claim": "在 ML-32M 上，每条目 S=5 个采样向量使目录覆盖率从 23.5% 升到 63.0%，Recall@1000 只降约 0.004，并优于 ε-greedy 的召回与探索权衡",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "MovieLens-32M"
+  ],
+  "baselines": [
+   "Flat 精确内积",
+   "IVFFlat",
+   "ε-greedy 随机探索（仅图 1）"
+  ],
+  "scale": "ML-32M，20 万用户、8.4 万条目，iALS d=128，留一法评测；无线上流量",
+  "key_result": "K=1000 时 S=1 到 S=5，目录覆盖率 23.52% 到 62.97%，Recall@1000 从 0.9135 到 0.9094（对精确 Flat 的 0.9247 降约 0.015）",
+  "real_hardware": null,
+  "open_source": false,
+  "concerns": [
+   "问题：实验里的「不确定性」是人造的：σ_i = 0.1/(1+n_i)^0.25，只由交互次数决定，没有用任何学出来的后验。所以覆盖率提升来自对长尾条目加随机扰动，实验没有检验「不确定性感知」本身的价值。影响 claim 的解释，不影响覆盖率数字",
+   "问题：覆盖率指标本身会被随机扰动提高（IVFFlat 比 Flat 覆盖率就从 16.0% 升到 23.5%）；新召回的长尾条目是否相关没有任何度量，论文把召回下降归因于 MNAR 但没有无偏评测（IPS 等），也没有线上 A/B，论文在局限里自己承认。影响「代价很小、探索有价值」的说法",
+   "问题：只在一个数据集、一种召回模型（iALS）上做；对照只有 ε-greedy（图 1 只有曲线，没有读到数值），没有和提高 K、流行度去偏或重排序多样性等更直接的做法比；索引大小随 S 增长，没有测延迟或内存，自适应采样只是提议没有实验",
+   "问题：命题 1、2 只有证明草稿，命题 2 的「严格单调」依赖各向同性高斯加内积，实验设置（单位方向噪声）并不完全一致",
+   "未披露：正文称「完全可复现」但没有给出代码链接"
+  ],
+  "verdict": "demote",
+  "verdict_reason": "贡献是一个很简单的想法，实验只在单数据集上用人造噪声证明覆盖率上升，新增的长尾条目是否有价值完全没有验证，实验不足以支撑「不确定性感知检索」的说法"
+ },
+ "2606.07654": {
+  "id": "2606.07654",
+  "new": "在多向量文档检索里同时做向量维度与层数的 Matryoshka 训练",
+  "claim": "经 2D Matryoshka 训练的 ColPali 类检索器在降低维度和层数时保留的 nDCG@5 远高于未经此训练的公开 ColPali 系列基线，PaliGemma 上 (18,32) 保留约 90% 质量、索引缩到 1/4、推理快约 1.78 倍",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "ViDoRe v1（10 个子集）",
+   "ViDoRe v2（4 个子集）"
+  ],
+  "baselines": [
+   "ColPali",
+   "ColQwen2",
+   "ColQwen2.5"
+  ],
+  "scale": "PaliGemma 3B、Qwen2-VL 2B、Qwen2.5-VL 3B 三个骨干，ColPali 训练集；效率只在 PaliGemma 上测",
+  "key_result": "Qwen2.5-VL 骨干中间层 32 维时保留约 85.8%–97.6% 的自身最高预算质量，对应基线只有 31.4%–47.8%",
+  "real_hardware": true,
+  "open_source": false,
+  "concerns": [
+   "问题：对比基线是没有为截断训练过的公开 ColPali 系列，保留率的分母是各自模型自己的满预算分数；主表没有「同样数据训练、只做普通截断或只做维度 MRL」的对照（只有 PaliGemma 的去掉维度或层损失的消融）。影响 claim 中「比直接截断好」的说服力，但消融有数字支持",
+   "问题：满预算的绝对分数下降：v1 上 ColQwen2 82.96 对 73.26，ColQwen2.5 83.62 对 75.43，v2 上 ColQwen2.5 59.12 对 49.87，ColQwen2 53.95 对 48.49；只有 PaliGemma v2 持平（52.28 对 52.38）。保留率表中的 100%+ 是相对自身，掩盖了这一点。不影响压缩预算下的 claim，但影响「可以直接替代」的结论",
+   "问题：效率实测（索引、查询延迟、加速比）只在 PaliGemma 一个骨干上做；论文局限里承认层级提前退出需要专门的系统工程才能得到实际加速",
+   "未披露：论文写「将发布代码和检查点」，正文没有链接；没有与 token 剪枝或合并类方法（DocPruner 等）对比"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "在压缩预算下相对基线的收益很大且有真实延迟和存储数字，满预算损失和基线选择是限定而非推翻，方法类论文的核心说法仍成立。"
+ },
+ "2606.04646": {
+  "id": "2606.04646",
+  "new": "提出 QO-Bench，用类型化事件元组确定性计算答案，按算子诊断 RAG、GraphRAG、抽取转 SQL 的失败点。",
+  "claim": "即使给定金标准证据，长上下文模型在交集等算子上也几乎失败（交集 3.9%），可部署范式的排名随算子反转，GraphRAG 因摘要丢失数值而接近无上下文基线。",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "QO-Bench（22,984 篇新闻、614 个企业事件、785 个问题、18 个模板）"
+  ],
+  "baselines": [
+   "RAG",
+   "ReAct RAG",
+   "GraphRAG（local、global）",
+   "IE→SQL",
+   "长上下文金标准证据上限"
+  ],
+  "scale": "22,984 篇金融新闻，785 个模板问题；答案模型 Qwen3.6-27B，另用 DeepSeek v4-flash、v4-pro 复核",
+  "key_result": "总体召回：长上下文上限 52.2%，IE→SQL 37.9%，RAG 25.2%，ReAct RAG 23.9%，GraphRAG global 3.8%、local 0.9%，无上下文 0.6%；交集上 IE→SQL 50.9% 对 RAG 6.0%。",
+  "real_hardware": null,
+  "open_source": true,
+  "concerns": [
+   "问题：召回主指标用 ±7 天日期容差；严格匹配下 IE→SQL 为 25.0%（容差 37.9%），RAG 为 15.1%（25.2%），排名不变但绝对数值明显更低，影响数字解读，不影响排名结论。",
+   "问题：问题全部由模板生成、只覆盖单一的企业事件领域；论文用 90 题改写试验说明结论变化不大，但自己承认不代表真实用户问法。",
+   "问题：GraphRAG 接近无上下文基线（0.9% 与 0.6%），可能部分源于其实现与配置而不是范式本身；论文用分阶段字段留存（事件日期 94.8% 抽取、30.9% 留在社区报告）解释了原因，支持其结论。",
+   "问题：召回只在语料覆盖的子集上计算，且 IE→SQL 的模式由事件定义生成，对该领域有较强先验；论文称各范式获得同等信息量。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "基准类论文，代码与预测已放出，诊断有数字支撑，局限已写明；基准类型本身不是降档理由。"
+ },
+ "2606.09888": {
+  "id": "2606.09888",
+  "new": "用残差 VQ 条件记忆接管重复行为语义，并在 Gated DeltaNet 的写入和读出上抑制记忆已覆盖的部分，缓解长序列推荐的状态汇聚。",
+  "claim": "SinkRec 在 KuaiRec、MovieLens-20M 和快手工业数据集上优于 SASRec、HSTU、FuXi-Linear 等基线，参数更少、推理更快，线上 A/B 带来 ADVV +6.5%、收入 +11.1%。",
+  "evidence": "public_benchmark",
+  "benchmarks": [
+   "KuaiRec",
+   "MovieLens-20M",
+   "KuaiLLSR（快手内部）",
+   "快手广告线上 A/B"
+  ],
+  "baselines": [
+   "SASRec",
+   "HSTU",
+   "LONGER",
+   "FuXi-Linear",
+   "DUIA",
+   "CollectiveKV"
+  ],
+  "scale": "4 层/8 层、嵌入 128/256 维、非嵌入参数约 7M；2 张 A800；工业数据 7000 万用户、5 亿交互；线上 7 天、对照与实验各 10% 流量",
+  "key_result": "KuaiRec 全量候选排序：R@10 0.1515 对最强基线 DUIA 0.1391（+8.9%），MRR 0.1365 对 FuXi-Linear 0.1235（+10.5%）",
+  "real_hardware": true,
+  "open_source": false,
+  "concerns": [
+   "问题：Table 6 的推理时延（44.6 ms，FuXi-Linear 为 61.3 ms）是去掉外部记忆模块后测的，而记忆模块是 SinkRec 的核心部件；完整模型的延迟没有给出，影响「推理更快」的说法，不影响推荐指标的 claim。",
+   "问题：线上 A/B 没有说明对照组模型是什么，也没有给出具体数值之外的细节（只有相对提升和显著性）。",
+   "问题：论文宣称的「语义状态汇聚」机理只有一个案例图和归因分析，没有在公开数据上单独量化；消融里去掉 TDGD 后 R@10 由 0.1515 降到 0.1198，说明 TDGD 贡献最大，记忆模块去掉后只降到 0.1405。",
+   "未披露：没有给出代码链接；各基线的调参细节只说「调整隐藏维度以保持规模可比」，工业数据集不公开。"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "两个公开数据集上对比十多个基线、有完整消融，加上线上 A/B，结论有支撑；时延测量口径有瑕疵但不推翻主要说法。"
+ },
+ "2606.04300": {
+  "id": "2606.04300",
+  "new": "在 ColPali 式视觉文档检索里加入区域感知、以查询为条件的 MoE，使文档表示随查询变化（D(q)）",
+  "claim": "查询条件的区域 MoE 让 1024 维头的 Argus-9B 在 ViDoRe V1+V2 上平均 NDCG@5 达 86.0，超过 Nemotron-colembed-8b-v2 的 84.7",
+  "evidence": "reproducible",
+  "benchmarks": [
+   "ViDoRe V1",
+   "ViDoRe V2",
+   "ViDoRe V3（8 个公开域）",
+   "MIRACL-Vision"
+  ],
+  "baselines": [
+   "Nemotron-colembed-8b-v2",
+   "Ops-Colqwen3-4B",
+   "ColNomic-7b",
+   "Sauerkraut-8b",
+   "ColQwen2.5"
+  ],
+  "scale": "2B/4B/9B，LoRA rank 32，4×H100，593,677 条训练对（源池的 9.3%）",
+  "key_result": "ViDoRe V1+V2 平均 NDCG@5：Argus-9B 86.0 对 Nemotron-colembed-8b-v2 的 84.7（+1.3），V2 子集上 +4.3",
+  "real_hardware": true,
+  "open_source": true,
+  "concerns": [
+   "问题：没有同骨架、同数据、同超参下去掉整个 MoE 模块的对照（只有去掉 zq、区域位置、共享专家三个组件的消融，各降 3-4 点），所以增益有多少来自查询条件 MoE、多少来自骨架 Qwen3.5-VL 和训练数据，无法分开，影响 claim 归因",
+   "问题：V3 公开 8 个域平均 NDCG@10 只有 62.50，低于 Nemotron-colembed-8b-v2 的 63.53 和 Tomoro-8b，摘要没有把「标准榜单最高」限定在 V1+V2",
+   "问题：查询条件使文档表示依赖查询，无法一次性离线建索引，论文限制里写部署要用两阶段检索再重排；榜单分数是否按这种部署方式得到，论文没有给出细节",
+   "未披露：没有多种子结果（论文说明未做种子平均），+1.3 的优势在 V1+V2 上没有方差",
+   "问题：基线的训练数据、维度和模型合并设置各不相同（附录 C 只做了文字说明），没有控制这些因素的对比"
+  ],
+  "verdict": "keep",
+  "verdict_reason": "放了代码和权重，在公开榜单 V1+V2 和 MIRACL-Vision 上数字最高，主要说法成立，只是增益归因缺无 MoE 对照"
+ }
+}

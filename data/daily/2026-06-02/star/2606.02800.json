@@ -1,0 +1,73 @@
+{
+ "id": "2606.02800",
+ "title_zh": "英伟达开源全模态世界模型 Cosmos 3，由它训练的机器人策略在三个榜单排第一",
+ "analysis": [
+  "现在的机器人系统通常要拼几个模型：VLM 看懂场景、做规划，[[vla|VLA]] 或 [[world-action-model]] 出动作，再用视频世界模型模拟动作后果。英伟达的 Cosmos 3 想用一个网络承担全部角色：输入输出可以是文字、图像、视频、音频、动作的任意组合，可以当 VLM 和图像视频生成器，也可以给定动作预测画面（正向动力学）、从画面反推动作（逆向动力学），或同时生成动作和画面（策略）。报告的结论是这种统一模型可以作为物理 AI 的底座：Nano（两个 8B 塔）和 Super（两个 32B 塔）在理解和生成两侧大多不输同尺寸开源模型，从 Nano 后训练出的机器人策略写报告时在 RoboLab、RoboArena、MolmoSpaces 三个榜单排第一。代码、权重和合成数据都已开源。",
+  "统一靠的是 ==Mixture-of-Transformers==（[[mixture-of-transformers|MoT]]）：每层有两套参数。理解塔处理文字和 ViT 图像 token，做下一个 token 预测；生成塔处理 VAE 编码的视频、音频和动作 token，用 [[flow-matching]] 去噪。两塔只在注意力处相遇，生成 token 能看到理解 token，反之不能，所以只跑理解塔就是一个普通 VLM。各种任务不改结构，只改哪些 token 是干净的条件、哪些带噪。动作 token 夹在相邻两帧视频之间：动作干净、视频带噪是正向动力学，反过来是逆向动力学，都带噪就是策略。",
+  "训练先把 Qwen3-VL 继续训练成理解塔，用它初始化生成塔，在 7.7 亿张图像和 3.5 亿段视频上学生成；之后的==动作中期训练==加入 6.1 万小时动作数据，其中 67% 是头戴相机拍的人手操作，其余是驾驶、机器人和相机运动。中期训练有没有用，作者用同一套后训练配方从中期训练前后两个检查点出发对照。在 RoboLab（120 个仿真任务）的详细指令设定下，从中期训练检查点出发的 DROID 策略成功率 39.7%，从预训练检查点出发 30.2%，π0.5 是 28.1%。换到没见过的 LIBERO-10 环境，训练 500 步时前者 24.6%、后者为 0，到 2000 步是 97.4% 对 95.2%。**中期训练的收益主要是适应更快，训练充分后差距只剩约 2 个点。**",
+  "策略每次读入关节状态和三路相机画面，预测未来 32 步关节位置和配套视频帧，推理只去噪 4 步，两张 RTX Pro 6000 即可部署。把预测动作放进仿真器执行，录下的画面和模型预测的视频 PSNR 为 23.2 dB，动作和画面基本对得上。生成侧领先幅度小得多：PAIBench-G 文生视频总分 Super 80.0、Veo-3.1 79.1、Wan2.2-A14B 78.0，文生视频的人工评测里 Super 仍比 Veo-3.1 低两个点。",
+  "摘要里的「新 SOTA」只在开源模型范围内成立：理解侧通用基准平均分 Super 73.7，低于 Gemini 3.1 Pro 的 77.5。统一架构本身的收益也没有直接测。生成塔训练时理解塔是冻结的，我据此判断理解侧分数基本来自 Qwen3-VL 的继续训练；报告没有和同等算力分开训练的专用模型对照。评测大量依赖 LLM 判分，提示词先由 Claude 改写成 Cosmos 自己的训练格式，基线用的是什么提示词没写清。榜单名次都带日期，策略也只在 DROID 的 Franka 单臂上测过。",
+  "对做机器人策略的人，这次发布提供了开源的世界-动作底座和一个现成的 DROID 策略。最直接可用的结论是：用跨本体动作数据（包括人手视频）做中期训练，新机器人几百步后训练就能起步。需要用视频模型评估策略或合成数据的团队，可以试它的正向动力学和相机轨迹控制，后者旋转误差约为 Lingbot-World 的一半。"
+ ],
+ "abstract_zh": "我们推出 Cosmos 3，这是一个==全模态世界模型==系列，在统一的 ==mixture-of-transformers== 架构中联合处理和生成语言、图像、视频、音频和动作序列。Cosmos 3 支持高度灵活的输入输出配置，把物理 AI 所需的关键模态统一起来，将视觉语言模型、视频生成器、世界模拟器和==世界-动作模型==纳入同一个框架。评估表明，Cosmos 3 在多种理解与生成任务上取得了新的 SOTA，说明全模态世界模型可以作为具身智能体可扩展的通用骨干。**在撰写这份技术报告时，后训练的 Cosmos 3 模型被 Artificial Analysis 评为最好的开源文生图和图生视频模型，并在 RoboArena 上被评为最好的策略模型。**为加速物理 AI 的开放研究与部署，我们以 Linux 基金会的 OpenMDW-1.1 许可证在 https://github.com/nvidia/cosmos 和 https://huggingface.co/collections/nvidia/cosmos3 发布代码、模型检查点、整理好的合成数据集和评测基准。项目网站见 https://research.nvidia.com/labs/cosmos-lab/cosmos3。",
+ "affiliation": "NVIDIA",
+ "code": "https://github.com/nvidia/cosmos",
+ "star_reasons": [
+  "一个 MoT 模型同时覆盖 VLM、图像视频音频生成、正向/逆向动力学和机器人策略，权重、代码、合成数据全部开源。",
+  "从同一底座后训练的 DROID 策略在 RoboLab、RoboArena（真机）和 MolmoSpaces 上排第一，可直接复用。",
+  "给出了动作中期训练前后的对照实验，量化了跨本体动作数据对新机器人适应速度的作用。"
+ ],
+ "glossary_new": [
+  {
+   "id": "mixture-of-transformers",
+   "term": "Mixture-of-Transformers（MoT）",
+   "en": "Mixture-of-Transformers",
+   "def": "每层为不同类型的 token 准备独立的一套 Transformer 参数（归一化、注意力投影、FFN），各组 token 只在自注意力里互相看到。和 MoE 按 token 动态路由不同，MoT 按模态或任务固定分配参数，常用来把理解和生成放进同一个模型而互不干扰。"
+  },
+  {
+   "id": "forward-inverse-dynamics",
+   "term": "正向 / 逆向动力学模型",
+   "en": "Forward / Inverse Dynamics Model",
+   "def": "正向动力学模型给定当前观测和动作，预测下一时刻的观测（例如画面）；逆向动力学模型给定前后两个观测，推出中间做了什么动作。前者可当模拟器评估策略，后者可从无标注视频里补出动作标签。"
+  }
+ ],
+ "figures": [
+  {
+   "src": "https://arxiv.org/html/2606.02800v4/tikz_mot_architecture.svg",
+   "ref": "Figure 5",
+   "after": 2,
+   "caption_zh": "==Mixture-of-Transformers== 的一层：左边理解塔（文字和 ViT 图像 token，因果注意力），右边生成塔（VAE 视频、音频、动作的带噪 token，全注意力）。两塔只共享注意力，看右侧掩码：生成 token 能看见理解 token，反过来被遮住。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.02800v4/figures/results/action/snapshots_20260520_01_put_the_screwdriver_and_the_glove_in_the_purple_container_view_1_zoom_tlr10_spaced.jpg",
+   "ref": "Figure 25",
+   "after": 3,
+   "caption_zh": "Cosmos3-Nano-Policy-DROID 在真实 Franka 机械臂上执行「把螺丝刀和手套放进紫色容器」，这是一个需要连续完成两次抓放的长程任务。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.02800v4/tikz_cosmos3_overview.png",
+   "ref": "Figure 1",
+   "caption_zh": "同一个 Cosmos 3 网络按输入输出配置扮演六种角色：VLM、图像生成、音视频生成、策略（世界-动作模型）、正向动力学和逆向动力学。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.02800v4/tikz_action_modes.svg",
+   "ref": "Figure 4",
+   "caption_zh": "三种动作模式只差在哪些 token 带噪：动作干净、视频带噪是正向动力学；视频干净、动作带噪是逆向动力学；两者都带噪是策略。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.02800v4/robotics_fd_figure.png",
+   "ref": "Figure 24",
+   "caption_zh": "DROID 上的正向动力学：给定末端动作预测后续画面。绿框标出基线 Ctrl-World 在机械臂和布料接触处的变形，Cosmos3-Nano 对应位置没有这类伪影；PSNR 25.5 dB 对 23.0 dB。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.02800v4/figures/results/action/roboarena_leaderboard_final.jpg",
+   "ref": "Figure 26",
+   "caption_zh": "RoboArena 排行榜截图（2026-05-30）：这是在真实 DROID 机器人上众包双盲两两对比得出的排名，Cosmos3-Nano-Policy-DROID 排第一。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.02800v4/synergy_av_camera_robots_tikz.svg",
+   "ref": "Figure 28",
+   "caption_zh": "动作领域两两共训练的迁移矩阵：行是评估领域，列是加入的共训练领域，绿色表示正迁移。数据少的领域（如相机运动、WidowX）从别的领域获益最多。"
+  }
+ ]
+}
