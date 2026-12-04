@@ -1,0 +1,64 @@
+{
+ "id": "2606.06467",
+ "title_zh": "多层共用一次 top-k 路由，128K 上下文解码比稠密 YOCO 快 3.4 倍",
+ "analysis": [
+  "token 级稀疏注意力（DeepSeek 的 DSA 是代表）每个 token 只读历史里得分最高的 k 个位置，比 [[block-sparse-attention|块稀疏注意力]]更准，但提速有限：每层都要在整段缓存上打分再做 top-k，而 top-k 用不上 Tensor Core，128K 时单次耗时就和一层稠密注意力相当。这篇论文的办法是 ==CLSA（跨层稀疏注意力）==：在 [[yoco|YOCO]] 这类 [[cross-layer-kv-sharing|跨层共享 KV]] 的架构里，后半部分各层本来就读同一份 [[kv-cache]]，那就让它们也共用一份 top-k 结果。",
+  "YOCO 的前 16 层只用 [[sliding-window-attention|滑动窗口注意力]]，生成一份全局 KV；后 16 层各用自己的 query 读这份 KV。CLSA 在生成这份 KV 的隐状态上加一个单头的 ==共享索引器==，作用和 [[dsa-indexer]] 相同，为每个 query 选出 2,048 个位置，后 16 层都只读这些位置。索引器的训练目标是后 16 层所有注意力头分布的平均值，所以它学到的是多数层都看重的 token。作者从头预训练了 4B 的 YOCO（约 1T token），稀疏化后合入 vLLM、在 B200 上测：128K 上下文时**解码吞吐是 3,277 tokens/s，稠密 YOCO 是 961，标准 Transformer 是 431**。质量上，8 项短上下文基准与稠密 YOCO 的差距多在 1 到 4 个点，8K 到 32K 的长文本验证损失两条曲线几乎重合。",
+  "摘要里的 7.6 倍解码加速、17.1 倍整体吞吐都是相对标准 Transformer 算的，**大部分来自 YOCO 本身**；按附录表 11、12 的原始数字算，CLSA 相对稠密 YOCO 的增量是解码约 3.4 倍、整体吞吐约 1.8 倍。实验只有 4B 一个规模、每种配置训练一次。[[ruler-benchmark]] 上，16K 时 Transformer 平均 64.4 分，高于 CLSA 的 62.9；32K 时 CLSA 平均最高，但领先来自两项多针任务，「基本无损」偏强。另外，稀疏化又在 32K 序列上训了 5,000 步（约 40B token），论文没说稠密 YOCO 有没有同样多训，我怀疑 GSM8K 从 43.0 升到 47.0 有一部分来自这段额外训练。和 DSA 等方法只比了单层延迟，没比质量；代码和权重也没公开。",
+  "CLSA 不能直接装到现有的普通 Transformer 上：共享路由的前提是多层读同一份 KV，所以模型要从预训练起就是 YOCO 式的结构。对设计长上下文架构的人，它说明 token 级路由的开销可以靠多层共用摊薄，不必退回块稀疏。我觉得已经采用跨层 KV 共享的模型（论文提到 Gemma 3n、Phi-4-mini-Flash 用了相近设计）最容易照搬，加一个共享索引器即可和 DSA 式的逐层路由直接比较。"
+ ],
+ "abstract_zh": "现代 LLM 的长上下文推理越来越受制于解码效率，在需要生成长链中间推理的推理密集场景中尤其如此。现有稀疏注意力方法在实践中往往面临效率与质量的权衡：结构化的块稀疏方法通常加速更多，但质量损失明显；token 稀疏方法通常更准确，端到端加速却有限，因为在整个缓存上做 top-k 路由的开销仍然很大。本文提出==跨层稀疏注意力（CLSA）==，它建立在 YOCO 等 KV 共享架构之上。核心思想是在 cross-decoder 各层之间不仅共享 KV 缓存，还==共享路由索引==：由单个索引器只计算一次 token 级 top-k 选择，并在各层复用得到的索引，从而保留 token 稀疏注意力的细粒度选择能力，同时摊薄路由开销。由此得到的架构同时改善了推理的几个主要瓶颈，包括预填充、KV 缓存存储和长上下文解码。在短上下文和长上下文基准上的实验表明，CLSA 兼顾准确性与效率，**在 128K 上下文下最高实现 7.6 倍的解码加速和 17.1 倍的整体吞吐提升**。这些结果说明，它为长上下文 LLM 提供了一个更完整、能同时提升模型质量和推理效率的架构方案。",
+ "affiliation": "微软研究院; 清华大学",
+ "code": null,
+ "star_reasons": [
+  "指出 token 级稀疏注意力提速有限的瓶颈在逐层重复的 top-k，并用跨层共享索引把它摊薄，给出了分组件的延迟拆解。",
+  "在 vLLM 和 B200 上实测，128K 上下文解码吞吐是同架构稠密版的约 3.4 倍，短、长上下文质量与稠密版基本持平。"
+ ],
+ "glossary_new": [
+  {
+   "id": "yoco",
+   "term": "YOCO",
+   "en": "You Only Cache Once",
+   "def": "微软提出的 decoder-decoder 架构：前半部分层只用滑动窗口等高效注意力，最后生成一份全局 KV 缓存；后半部分层全部对这同一份 KV 做交叉注意力。KV 缓存只存一份，预填充也不用每层做全长注意力。"
+  },
+  {
+   "id": "block-sparse-attention",
+   "term": "块稀疏注意力",
+   "en": "block-sparse attention",
+   "def": "把历史 token 按固定长度切成块，先给每块打分，注意力只读得分高的若干块。块内内存连续，GPU 上跑得快，但一块里可能只有少数 token 有用，选择比逐 token 挑粗。"
+  }
+ ],
+ "figures": [
+  {
+   "src": "https://arxiv.org/html/2606.06467v1/CLSA.svg",
+   "ref": "Figure 1",
+   "caption_zh": "CLSA 的结构：下半部分的 self-decoder 生成一份共享 KV，==共享索引器==在同一处算出 top-k 索引，上半部分的每一层 cross-decoder 都按这份索引读取 KV。",
+   "after": 2
+  },
+  {
+   "src": "https://arxiv.org/html/2606.06467v1/breakdown_128k.svg",
+   "ref": "Figure 4",
+   "caption_zh": "128K 上下文下各组件的延迟（对数轴）。不摊薄时单次 top-k 和一层稠密注意力差不多慢，**摊到多层后 top-k 才变得便宜**。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.06467v1/breakdown_models_128k.svg",
+   "ref": "Figure 5",
+   "caption_zh": "128K 上下文下几种稀疏注意力的单层延迟：DSA 因为每层都做 top-k，比稠密 Transformer 还慢；CLSA 最低。注意这里只比了延迟，没有比质量。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.06467v1/inference.svg",
+   "ref": "Figure 3",
+   "caption_zh": "预填充（左）和解码（右）吞吐相对标准 Transformer 的倍数。预填充的提速两个 YOCO 都有；解码上 CLSA 和稠密 YOCO 的差距随上下文变长而拉大。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.06467v1/breakdown.svg",
+   "ref": "Figure 6",
+   "caption_zh": "8K、32K、128K 下每层的延迟拆成 MLP、注意力、top-k 三块。128K 时 Transformer 每层 2.28 ms，稠密 YOCO 1.04 ms，CLSA 0.31 ms。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.06467v1/long_seq.svg",
+   "ref": "Figure 2",
+   "caption_zh": "Books、ArXiv、StarCoder 三类长文本上，稠密 YOCO 与 CLSA 在 8K 到 32K 长度的验证损失，两条曲线基本重合。"
+  }
+ ]
+}

@@ -1,0 +1,60 @@
+{
+ "id": "2606.03825",
+ "title_zh": "动态短卷积让 Transformer 用更少的训练算力达到同样的损失",
+ "analysis": [
+  "[[short-convolution]] 已是 [[mamba|Mamba]]、[[gated-deltanet|Gated DeltaNet]] 的标配，已有工作发现把它加在 Transformer 的 Q、K、V 后面也有用，但它在每个位置用同一组滤波器，不管当前是什么词，前 4 个 token 都按同样的权重混合。论文的例子是 “the old can opener” 和 “the old can swim”：前三个词相同，前者是名词短语，后者是 the old 作主语，前几个词怎么组合要看最后一个词。MIT 的这篇论文因此提出 ==动态短卷积==：每个位置用自己的隐藏状态，经一个==低秩投影==生成宽度为 4 的滤波器，再用它加权前几个 token，额外参数约占非嵌入参数的 3%。",
+  "证据是一组缩放实验。作者在 Nemotron-CC 上训练 150M 到 2B 五个规模的稠密模型，对验证损失和训练算力拟合幂律：动态卷积加在 Q、K、V 上，达到同样损失所需的算力少约 1.33 倍；加在所有线性层之后少约 1.60 倍。2B、100B token 这一档能看出提升从哪来：验证集困惑度从基线的 11.71 降到 11.24（Q、K、V）和 10.95（所有线性层），11 个零样本任务的平均准确率从 58.35 升到 59.70 和 60.70；把 FFN 加宽到同样参数量的静态卷积版本只有 11.41 和 58.46，**说明提升来自滤波器随输入变化，不是多出的参数**。线性模型上，300M 的 Mamba-2 把自带的静态卷积换成动态的，困惑度从 19.30 降到 18.72，和带静态卷积的 Gated DeltaNet（18.75）持平。",
+  "倍数要打折扣。论文的算力只计矩阵乘和注意力的 FLOPs，而动态卷积的 [[arithmetic-intensity]] 很低，开销几乎全在显存读写，不进这两个倍数。作者写的 Triton kernel 单算子已接近成熟的静态卷积 CUDA 实现，但单张 H100 上 2B 模型的训练吞吐仍从每秒 36.4k token 降到 33.8k（Q、K、V）和 28.3k（所有线性层，慢 22%）。按吞吐折算，**我估计两种放法的墙钟收益都只剩约 1.2 到 1.25 倍**，所有线性层的版本并不占优。此外每个规模只训一次，没有拟合误差和种子方差；最大只到 2B 稠密，倍数在更大规模上能否保持还没验证；对照的 Transformer 没用 GQA，[[qk-norm]] 只在 300M 上测过。",
+  "对做预训练架构的人，Q、K、V 版本改动小：多一个低秩投影和一个开源 kernel，吞吐损失约 7%，可以直接替换现有配方里的静态短卷积。做线性 RNN 的，先把自带的静态卷积换成动态的，可能比重新设计序列混合器更划算。"
+ ],
+ "abstract_zh": "Transformer 已经成为大语言模型的主导架构，这在很大程度上得益于注意力、前馈层、残差连接和归一化的可扩展性与灵活性。本文提出==动态短卷积==，作为改进 Transformer 的又一种神经网络基本组件。与静态短卷积不同，动态卷积使用依赖输入的滤波器，在保留卷积局部性偏置的同时提高了表达能力。动机实验表明，把动态短卷积用在 key、query 和 value 表示上，在有挑战性的联想回忆任务上比静态卷积变体表现更好。在 150M 到 2B 参数的语言建模实验中，动态卷积始终优于标准 Transformer 和加了静态短卷积的 Transformer。拟合缩放律表明，把动态卷积用在 key、query、value 向量上时，相对算力相同的 Transformer 有 **1.33 倍的算力优势**；在每个线性层之后都加入动态卷积时，优势为 **1.60 倍**。动态卷积在线性 RNN（Mamba-2 / Gated DeltaNet）和混合专家架构上也有提升。我们用定制的 Triton kernel 让这些收益在实践中可用，端到端训练的减速在可接受范围内。这些结果表明，动态短卷积是推进基于 Transformer 的语言模型的一种可扩展、硬件高效且表达力强的基本组件。",
+ "affiliation": "Massachusetts Institute of Technology; MIT-IBM Watson AI Lab",
+ "code": "https://github.com/OliverSieberling/dynamic-conv1d",
+ "star_reasons": [
+  "提升有参数量对齐的静态卷积作对照，并从 150M 一直跟到 2B 稠密和 7B MoE，说明收益来自滤波器随输入变化。",
+  "给出了 H100 上的单算子延迟和端到端训练吞吐，能直接算出这个改动在墙钟上值多少。",
+  "Q、K、V 版本改动小，kernel 已开源，现有带短卷积的 Transformer 和线性 RNN 配方都能直接替换试用。"
+ ],
+ "glossary_new": [
+  {
+   "id": "dynamic-short-convolution",
+   "term": "动态短卷积",
+   "en": "dynamic short convolution",
+   "def": "短卷积的一种变体：每个位置的卷积滤波器不是固定参数，而是由该位置的隐藏状态经一个（通常是低秩的）投影生成，所以每个 token 可以按自己的内容决定怎样加权前几个 token。"
+  },
+  {
+   "id": "mqar",
+   "term": "MQAR",
+   "en": "multi-query associative recall",
+   "def": "一种测上下文检索能力的合成任务：序列里先出现若干键值对，之后键再次出现时要求模型说出对应的值。常用来比较不同序列模型架构的回忆能力。"
+  }
+ ],
+ "figures": [
+  {
+   "src": "https://arxiv.org/html/2606.03825v2/plot_scaling_law.svg",
+   "ref": "Figure 3",
+   "after": 2,
+   "caption_zh": "动态卷积只加在 Q、K、V 上时的缩放曲线：横轴是训练算力，纵轴是验证损失，五个点从 150M 到 2B。两条拟合线斜率几乎相同，带==动态短卷积==的线整体平移，水平距离折合 **1.33 倍算力**。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.03825v2/plot_e2e.svg",
+   "ref": "Figure 4",
+   "caption_zh": "单张 H100 上 300M 和 2B 模型的端到端训练吞吐（每秒 token 数）。看最右一根柱：所有线性层都加动态卷积的版本在 2B 上降到 28.3k，比基线 36.4k 慢 22%，而只加在 Q、K、V 上的两种版本只慢约 7%。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.03825v2/plot_scaling_law_all_linear.svg",
+   "ref": "Figure 3",
+   "caption_zh": "动态卷积加在所有线性层之后的缩放曲线，拟合出的算力优势是 1.60 倍。这个倍数按 FLOPs 计算，不包含图 4 里 22% 的吞吐损失。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.03825v2/plot_mqar.svg",
+   "ref": "Figure 2",
+   "caption_zh": "改造后的 [[mqar]]：键由 1 到 3 个 token 组成，后接一个标出键长度的分隔符，键之间共用 token，任何固定滤波器都分不开。单层单头模型，横轴是模型维度，五个种子取中位数；动态卷积在小维度下就能做对，静态卷积和普通 Transformer 需要更大的维度。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.03825v2/plot_kernel_us.svg",
+   "ref": "Figure 1",
+   "caption_zh": "H100 上各 kernel 的前向和反向延迟。虚线是成熟的静态短卷积 CUDA 实现；作者的 Triton kernel 比最快的 torch.compile 写法快 1.8 到 3.9 倍，按 16 个通道共享滤波器的版本甚至比静态卷积还快。"
+  }
+ ]
+}

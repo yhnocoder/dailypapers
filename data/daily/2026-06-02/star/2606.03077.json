@@ -1,0 +1,60 @@
+{
+ "id": "2606.03077",
+ "title_zh": "根据工具返回的内容预判轨迹长度，为 agentic RL 的每条 rollout 分配并行度",
+ "analysis": [
+  "Agentic RL 的 rollout 里，一条轨迹有多长要等工具返回才知道。作者在 R2E-Gym（让模型调 Bash/Python 修代码的环境）上用 Qwen3-14B 测得，最长的 10% 轨迹占了一半以上的 rollout 时间。rollout 和训练对长度的敏感度又差得很远：序列从 1K 增加到 32K token，rollout 延迟涨 95 倍，训练只涨 3.9 倍，所以两者之间固定的卡数划分会随着训练中轨迹变长而越来越偏。==Libra== 在 rollout 内部按预计的剩余长度给请求分配实例，在阶段之间动态挪动 worker。",
+  "短请求适合小的 [[tensor-parallelism|张量并行（TP）]]度，长请求适合大的：8 张 A800 上，TP-1 处理短序列最快，到 16K 以上被 TP-8 反超 2.8 倍。难点是请求跑到一半就要判断它还会有多长。作者的观察是工具返回本身就预示了剩余长度：R2E-Gym 里返回约 1K token 的任务整条不到 8K，返回 12.5K token 的任务涨到 21K 以上，工具调用失败则引出一串重试，最后顶到 41K 的上下文上限。==Causality-Guided Bucket Scheduler== 因此用历史轨迹建一棵前缀树，节点对应一串「工具类型、返回大小、成功或失败」的历史，存着之后剩余长度的分布；每次工具返回后查树，把请求迁到预计剩余时间加迁移代价最小的 TP 桶。在 Search-R1 上只换路由策略，它选对桶的比例是 91.1%，基于 embedding 的长度预测器是 65.2%，超过阈值才升级的 [[mlfq]] 是 44.8%；**吞吐 2,700 token/s，接近知道真实长度的 Oracle 的 3,102**。",
+  "阶段之间，Libra 让一组 hybrid worker 在推理和训练之间切换。加入训练时它们作为完整的数据并行副本，把梯度经 RDMA 交给配对的核心 rank 累加，状态没加载完前交零梯度，核心组不用重建通信器也不用停。端到端在 48 张 A800 上，三个任务的吞吐比同样动态调整卡数的 DynaRL 高 31%–44%；Search-R1 达到目标 reward 用 16.2 小时，DynaRL 用 23.5 小时。",
+  "摘要里的「4.2 倍吞吐」是和训练、rollout 共用一批卡交替执行的 verl 比，「2.7 倍收敛」是和对半分卡的静态配置比，对 DynaRL 收敛只快 1.31–1.45 倍。没有和其他专门处理 agentic 长尾的 rollout 系统直接比，收敛对比没有多种子方差和下游准确率。训练前还要用初始模型把训练集跑一遍来建树，耗时 1.2–3.8 小时，没计入端到端时间。用 verl 跑工具调用多的 agentic RL 的团队，可以先试按工具返回状态路由这一点，它只需要一棵离线更新的前缀树，代码已开源。"
+ ],
+ "abstract_zh": "强化学习（RL）已成为把大语言模型（LLM）训练成有能力的 agent 的标准后训练范式。在 agentic RL 中，rollout 阶段在生成轨迹的同时调用工具，产生==长尾且非平稳的负载==，由此暴露出两个根本挑战。第一，由于响应长度呈长尾分布，一小部分轨迹决定了 rollout 的完成时间。第二，rollout 和训练在计算模式、显存需求和对序列长度的敏感度上各不相同。随着策略演化，负载分布的变化还会进一步改变两者的相对资源需求，使两个阶段难以保持均衡执行。我们提出 Libra，一个面向 agentic RL 后训练的自适应运行时，包含两个互补的组件：（1）阶段内调度，通过 ==Causality-Guided Bucket Scheduler== 把请求路由到并行配置不同的执行桶，减少 rollout 掉队者带来的延迟；（2）==跨阶段协调==，随负载变化在 rollout 和训练之间动态重新分配 worker。它通过一个非阻塞协议在两个阶段之间迁移 worker，不打断正在进行的训练。在 48 张 NVIDIA A800 GPU 集群和 160 张昇腾 910B3 NPU 集群上、三个 agentic 基准中评测，**Libra 的吞吐最高提升 4.2 倍，reward 收敛最快加速 2.7 倍**。",
+ "affiliation": "香港中文大学; 香港恒生大学; 独立研究者",
+ "code": "https://github.com/NetX-lab/Libra",
+ "star_reasons": [
+  "把工具返回的大小和成败当作剩余长度的运行时信号，用来在不同 TP 度的推理实例之间路由，这个观察在 R2E-Gym 的轨迹统计里有直接支撑。",
+  "在 A800 和昇腾两种真实集群上做了 16–74 小时的完整 RL 训练，有五个基线和逐项消融，代码开源。",
+  "零梯度占位的非阻塞加入协议让训练侧扩容不必重建通信器，做 RL 训练系统的人可以直接借用。"
+ ],
+ "glossary_new": [
+  {
+   "id": "tensor-parallelism",
+   "term": "张量并行（TP）",
+   "en": "Tensor Parallelism",
+   "def": "把每一层的权重矩阵按列或按行切到多张 GPU 上，每张卡算一部分，再用 all-reduce 合并结果。TP 度越大，每张卡分到的权重和 KV 缓存越少，能放下更长的序列，但每层都要多一次卡间通信。"
+  },
+  {
+   "id": "mlfq",
+   "term": "MLFQ",
+   "en": "Multi-Level Feedback Queue",
+   "def": "多级反馈队列：先把所有任务放在最低一级，运行量超过这一级的阈值后再升到下一级。用在 LLM 推理调度时，请求生成的长度越过阈值才被挪到更适合长序列的实例上，不需要预测长度，但升级总是滞后，长请求可能要迁移好几次。"
+  }
+ ],
+ "figures": [
+  {
+   "src": "https://arxiv.org/html/2606.03077v3/design2.svg",
+   "ref": "Figure 6",
+   "caption_zh": "一次调度的过程：请求先放在最小的桶 B1；第一次搜索返回了大量内容，查前缀树后预计在 B2 上剩余解码只要 180 s（B1 要 412 s），于是迁到 B2；轨迹结束后用它更新树里各节点的长度统计。",
+   "after": 2
+  },
+  {
+   "src": "https://arxiv.org/html/2606.03077v3/figure1b.svg",
+   "ref": "Figure 3",
+   "caption_zh": "8 张 A800 上不同 TP 配置的吞吐随序列长度的变化：**短序列 TP-1 最快，16K 以上 TP-8 反超 2.8 倍**，这是 Libra 按长度分桶的依据。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.03077v3/Figure_tool_calls_vs_length.svg",
+   "ref": "Figure 1",
+   "caption_zh": "R2E-Gym 上每条轨迹的工具调用次数和总长度：有失败的轨迹集中在调用多、长度接近上限的右上角，没有失败的大多停在较短的区间。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.03077v3/fig7_r2e_gym_ablation.svg",
+   "ref": "Figure 9",
+   "caption_zh": "R2E-Gym 上逐项打开各组件的吞吐：从对半分卡的 396 token/s 起，全局规划、异构 TP、分桶调度、弹性迁移依次叠加到 870 token/s，分桶调度的增量最大。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.03077v3/fig6_main_exp_combined.svg",
+   "ref": "Figure 7",
+   "caption_zh": "48 张 A800 上三个任务的吞吐（左）和 reward 随墙钟时间的变化（右）；红点是 Libra 达到目标 reward 的时间。"
+  }
+ ]
+}

@@ -18,7 +18,7 @@ def human_picks():
         if issue["key"] < "2026-07":
             for pid in issue["must"]:
                 picks[(issue["topic"], pid)].add("点名")
-    for f in (ROOT / "site/data").glob("*/" + POOLS):
+    for f in (f for topic in TOPICS for f in (ROOT / "site/data" / topic).glob(POOLS)):
         d = json.load(open(f))
         for p in d["papers"]:
             if p.get("star"):

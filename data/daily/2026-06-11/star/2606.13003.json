@@ -1,0 +1,60 @@
+{
+ "id": "2606.13003",
+ "title_zh": "自动生成的多智能体系统成本高约 10 倍，大多仍不如 CoT-SC 投票",
+ "analysis": [
+  "==自动 MAS== 让编排器或搜索过程替题目配好 agent 角色和协作流程，但它们报告的优势多半来自和单次 CoT 比，花费没有对齐。Salesforce 这篇（作者里也有 MAS-Zero、MAS-Orchestra 的作者）把 6 个自动 MAS 框架放到 4 个基准和 4 个骨干模型上，统一和 5 次采样多数投票的 [[cot-sc|CoT-SC]] 比，成本算上搜索和验证开销。结论是**自动 MAS 大多打不过 CoT-SC，成本却常常是它的 10 倍左右**；明显的提升只出现在 HLE 数学子集上，而且骨干要是 GPT-5 或 Gemini-2.5-Pro。",
+  "这些基准也许本就不需要分工。为排除这一点，作者造了 ==SMFR==（合成多跳金融推理，588 题）：给出多只股票 30 天的价格表和 2–6 位投资者的买卖记录，问每人哪天能达到指定盈亏比例，再按日期选出赢家。每位投资者的计算互不依赖，正适合并行和上下文隔离。结果自动 MAS 依旧很少超过 CoT-SC：GPT-5 上 CoT-SC 是 57.0%，最好的 MAS-Orchestra 高 6.0 个点，成本约 1.9 倍。作者按 Anthropic 的指南手搭的 Expert-MAS 则把 GPT-5 推到 96.5%，成本与 CoT-SC 相当（表 4 里约 555 美元对 478 美元）。它由 Python 脚本按投资者并行调用检索和计算 agent，最后的比较也由代码完成。",
+  "拆开生成出来的系统看，它们大多退化成了换了名字的 CoT-SC。AFlow 搜出的 14 个最终工作流里，有 7 个就是把同一个提示跑三遍再投票，其中 4 个还不如 CoT-SC。DyLAN 的四个 agent 在 GPT-5 上有九成以上的题第一轮就全体同意；专家角色全换成通用助手，准确率反而略高（54.4% 对 53.4%）。MAS-Zero 的验证器偏爱上下文里靠前的候选，后几轮搜索产出的方案只占不到 15% 的最终选择。MAS-Orchestra 不分题目难易，把大部分题交给开销最大的 Debate 和 Reflexion。",
+  "Expert-MAS 这组对比要打折扣：它是为 SMFR 量身写的流水线，赢家判定交给了确定性代码，CoT-SC 却只能靠模型自己排序比较，39 个点的差距混着任务专用拆分和代码计算两个因素，不能当作通用 MAS 的上界；换成 GPT-4o 它也没有提升（22.6% 对 22.1%）。摘要里「一贯不如 CoT-SC」的说法也过满：**我按表 4 看，GPT-OSS-120B 在 GPQA-Diamond 上 DyLAN 是 75.7%，高于 CoT-SC 的 71.5%，成本还低一半**。GPT-5 和 Gemini 的不少结果也只跑了一次。考虑引入自动 MAS 框架的人，应先拿同等预算的多次采样投票做对照；自己设计 MAS 时，把拆分和汇总写成确定的代码更可靠。"
+ ],
+ "abstract_zh": "普遍的看法认为多智能体系统（MAS）优于单智能体系统（SAS），理由是上下文保护、并行处理和分布式决策等优势。然而，支持这一说法的实证证据主要来自在偏重孤立推理任务的基准上与 SAS 基线的比较，而这些基准并不能充分检验上述优势。我们聚焦于==自动生成的 MAS==（相比人工设计的 MAS，它们旨在获得更好的泛化性），将其与 SAS，具体是带自洽性的思维链（CoT-SC），进行严格、系统的对比评测。在传统推理数据集和带交互式多步工作流的任务（如 BrowseComp-Plus）上，我们发现**自动 MAS 一贯不如 CoT-SC，成本却高达其 10 倍**。为了把这些失败与任务结构本身的局限区分开，我们提出一个为 MAS 量身定制的==诊断性合成数据集==，它具有明确的任务分解、上下文隔离和并行化空间。我们表明，在这个数据集上，专家设计的 MAS 在原始性能和成本效率上都一贯优于自动生成的架构，这说明现有评测框架由于没有考虑增加计算成本带来的边际收益，掩盖了复杂 MAS 关键的架构缺陷和低效。更关键的是，对生成的 MAS 架构进行系统拆解后发现，当前的自动设计范式会产生==架构膨胀==：它追求表面上的复杂度，而这些复杂度并不能转化为实际作用，**暴露出它与多智能体原则之间的根本错位**。",
+ "affiliation": "Salesforce Research；香港科技大学（广州）；University of British Columbia；南洋理工大学",
+ "code": "https://multi-agent-eval.github.io/",
+ "star_reasons": [
+  "把搜索和验证开销算进成本后，6 个主流自动 MAS 框架在 4 个基准、4 个骨干上和 5 次采样投票做了统一对比，结论直接关系到要不要用这类框架。",
+  "专门造了适合多智能体分工的 SMFR 基准，并给出手搭的 Expert-MAS 对照，把「任务不适合」和「自动设计本身不行」两种解释分开。",
+  "逐个拆解生成出的架构，用工作流结构、角色替换和验证器选择分布说明它们退化成了换名字的多次采样投票。"
+ ],
+ "glossary_new": [
+  {
+   "id": "cot-sc",
+   "term": "CoT-SC（自洽性投票）",
+   "en": "Chain-of-Thought with Self-Consistency",
+   "def": "对同一道题独立采样多条思维链，取最终答案里出现最多的那个。它是多次采样最简单的用法，常被用来检验更复杂的推理方案到底多带来了什么。"
+  },
+  {
+   "id": "automatic-mas",
+   "term": "自动多智能体系统（自动 MAS）",
+   "en": "automatic multi-agent system",
+   "def": "不由人手工设计角色和协作流程，而是由一个编排模型、搜索算法或训练出的控制器，为每类题目或每道题自动决定用哪些 agent、怎么连接。代表有 ADAS、AFlow、MaAS、DyLAN、MAS-Zero、MAS-Orchestra。"
+  }
+ ],
+ "figures": [
+  {
+   "src": "https://arxiv.org/html/2606.13003v2/plots/plot_stocks_v6.png",
+   "ref": "Figure 5",
+   "caption_zh": "SMFR 上的成本（横轴，对数刻度）与准确率。看右侧 GPT-5 一栏：自动 MAS 都挤在 CoT-SC（方框）附近或更低，成本更高；手搭的 ==Expert-MAS==（星号）到了 96.5%，成本与 CoT-SC 相当。左侧 GPT-4o 上它也只和 CoT-SC 持平。",
+   "after": 2
+  },
+  {
+   "src": "https://arxiv.org/html/2606.13003v2/plots/plot_ds_rows.png",
+   "ref": "Figure 2",
+   "caption_zh": "四个基准（行）乘四个骨干（列）的成本与准确率。橙色方框是 CoT-SC，多数格子里它位于左上方：比大多数自动 MAS 更准、更便宜。例外在 HLE 数学一行的 GPT-5 和 Gemini 两格，以及 GPT-OSS 的 GPQA 一格里的 DyLAN。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.13003v2/mas_pipeline_v8_fanout.svg",
+   "ref": "Figure 4",
+   "caption_zh": "Expert-MAS 的结构：Meta-Agent 解析题目，Python 脚本按投资者并行调用检索 agent 和计算 agent，最后由代码排序日期、选出赢家。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.13003v2/dataset_pipeline_v3.svg",
+   "ref": "Figure 3",
+   "caption_zh": "SMFR 的生成流程：从真实股价里抽样，混入干扰股票做成价格表，把每位投资者的交易作为需要检索的信息埋进去，答案由程序算出。"
+  },
+  {
+   "src": "https://arxiv.org/html/2606.13003v2/img/selection_histograms_4datasets.png",
+   "ref": "Figure 6",
+   "caption_zh": "MAS-Zero 的验证器最终选了哪个候选。编号 0–3 是 CoT、CoT-SC、Reflexion、Debate 四个基础模块，4–8 是后续搜索轮次的产物；选择集中在前面，GPT-4o 选编号 0 的超过 45%，后几轮合计不到 15%。"
+  }
+ ]
+}
